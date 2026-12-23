@@ -1,6 +1,6 @@
 import { stage, clamp, lerp, TAU, sound, rng, calm } from './core.js';
 import { contact, dim } from './scenery.js';
-import { FISH, HERD, drawFish, drawBeast, drawDog, starDot } from './creatures.js';
+import { FISH, HERD, drawFish, upright, drawBeast, drawDog, starDot } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
 let letters = [], isles = [], links = [], hot = -1, over = null;
@@ -45,15 +45,15 @@ const scene = {
   },
   draw(w, dt) {
     const c = w.ctx, pal = w.pal, t = w.t;
-    for (const f of w.cast.roam) { f.t += dt; f.a += Math.sin(f.t * .4 + f.seed) * dt * .5; f.x = (f.x + Math.cos(f.a) * 26 * dt + w.W) % w.W; f.y = (f.y + Math.sin(f.a) * 26 * dt + w.H) % w.H; if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-w.landAt(f.x, f.y) * 4 - .4) * clamp((letters.reduce((m, l) => Math.min(m, Math.hypot(l.hx - f.x, l.hy - f.y) - l.r), 1e4) - 50) / 60); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, clamp(30 + f.sp.size[1] * .6, 36, 130), { seed: f.seed }); c.restore(); }
+    for (const f of w.cast.roam) { f.t += dt; f.a += (Math.sin(f.t * .4 + f.seed) * .5 - Math.sin(f.a * 2) * .35) * dt; upright(f, dt); f.x = (f.x + Math.cos(f.a) * 26 * dt + w.W) % w.W; f.y = (f.y + Math.sin(f.a) * 26 * dt + w.H) % w.H; const L = clamp(30 + f.sp.size[1] * .6, 36, 130), land = Math.max(...[-.5, 0, .5].map(k => w.landAt(f.x + Math.cos(f.a) * L * k, f.y + Math.sin(f.a) * L * k))); if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-land * 4 - .4) * clamp((letters.reduce((m, l) => Math.min(m, Math.hypot(l.hx - f.x, l.hy - f.y) - l.r), 1e4) - 50) / 60); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, L, { roll: f.roll }); c.restore(); }
     isles.forEach((k, i) => {
       const s = k.R / 170, go = hot === i ? 1 : 0; k.lift = lerp(k.lift ?? 0, go, Math.min(1, dt * 7)); k.t = (k.t ?? 0) + dt * (1 + k.lift * 1.7);
       if (hot === i && !calm && Math.random() < dt * 5) { const a = Math.random() * TAU; w.splash(k.x + Math.cos(a) * k.R * 1.12, k.y + Math.sin(a) * k.R * 1.12, 18, .8); }
       c.save(); c.translate(k.x, k.y);
-      if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * .35 + j * TAU / 3, r = k.R * .27; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + TAU / 4); drawFish(c, sp, k.t, 62 * s, { seed: j }); c.restore(); });
+      if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * .35 + j * TAU / 3, r = k.R * .27; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + TAU / 4); drawFish(c, sp, k.t, 62 * s, { roll: clamp(-Math.sin(a) * 14, -1, 1) }); c.restore(); });
       if (i === 1) {
-        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .12 + j * TAU / 5, r = k.R * .47; return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .9, face: clamp(-Math.sin(a) * 5, -1, 1), L: sp.len * 1.15 * s }; });
-        const a = k.t * .12 + 4 * TAU / 5; crew.push({ x: Math.cos(a) * k.R * .47, y: Math.sin(a) * k.R * .47 * .9, face: clamp(-Math.sin(a) * 5, -1, 1), L: 62 * s });
+        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .12 + j * TAU / 5, r = k.R * .47; return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .9, face: clamp(-Math.sin(a) * 40, -1, 1), L: sp.len * 1.15 * s }; });
+        const a = k.t * .12 + 4 * TAU / 5; crew.push({ x: Math.cos(a) * k.R * .47, y: Math.sin(a) * k.R * .47 * .9, face: clamp(-Math.sin(a) * 40, -1, 1), L: 62 * s });
         for (const o of crew.sort((p, q) => p.y - q.y)) { c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, k.t, o.L, { walk: .4, face: o.face }); else drawDog(c, k.t * .7, o.L, .8, o.face); c.restore(); }
       }
       if (i === 2) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }

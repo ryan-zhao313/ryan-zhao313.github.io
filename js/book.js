@@ -1,8 +1,8 @@
 import { ALL, drawItem, fitFish, cm } from './creatures.js';
-import { sound, book, buildNav, getDay, calm } from './core.js';
+import { sound, book, buildNav, soundButton, getDay, calm } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
-buildNav('book'); sound.setup('home', getDay());
+buildNav('book'); document.getElementById('controls').append(soundButton()); sound.setup('home', getDay());
 const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn']], pages = document.getElementById('pages'), views = [];
 
 function render() {
@@ -30,7 +30,7 @@ function hintFor(i) {
 }
 function paint(v) {
   const c = v.pic.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 360, 220); c.translate(180, 110); c.rotate(-.1);
-  const L = { fish: v.item.kind === 'fish' && fitFish(v.item, 270, 185), thing: 170, beast: 190, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
+  const L = { fish: v.item.kind === 'fish' && fitFish(v.item, 270, 185), thing: 170, beast: 170, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
   if (!v.got) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ghost'); c.fillRect(0, 0, 360, 220); }
 }
 const eye = new IntersectionObserver(es => es.forEach(e => { const v = views.find(o => o.pic === e.target); if (v) v.seen = e.isIntersecting; }));
@@ -39,3 +39,4 @@ if (!calm) requestAnimationFrame(loop);
 const forget = document.getElementById('forget'); let sure = 0;
 forget.addEventListener('click', () => { if (!sure) { forget.textContent = 'Press again to forget everyone'; sure = setTimeout(() => { sure = 0; forget.textContent = 'Forget everyone'; }, 3500); } else { clearTimeout(sure); sure = 0; forget.textContent = 'Forget everyone'; book.clear(); render(); } });
 render();
+addEventListener('pageshow', e => { if (e.persisted) render(); });

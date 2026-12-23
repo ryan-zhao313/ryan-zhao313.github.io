@@ -3,7 +3,7 @@ import { SHAPES, starDot } from './creatures.js';
 
 let shape, gaps = [], stars = [], held = null, done = 0, order = [], round = 0, sky = [], sparks = [], drifting = [], flash = 0, SIZE = 300, box = {};
 
-function layout(w) { box = { x: w.W / 2, y: w.H * (w.tall ? .34 : .37), w: Math.min(w.W * .66, 640), h: Math.min(w.H * .42, 390) }; }
+function layout(w) { box = { x: w.W / 2, y: w.H * (w.tall ? .34 : .37), w: Math.min(w.W * .66, 640), h: Math.min(w.H * .42, 390) }; box.y = Math.max(box.y, 90 / w.scale + box.h / 2); }
 const gapAt = ([x, y]) => ({ x: box.x + (x - .5) * box.w, y: box.y + (y - .5) * box.h });
 function deal(w) {
   shape = order[round++ % order.length]; done = 0; flash = 0; layout(w);
@@ -43,7 +43,7 @@ const scene = {
       }
       s.x += s.vx * dt; s.y += s.vy * dt; s.hop += v * dt; if (s.hop > 58) { s.hop = 0; if (v > 60) { w.splash(s.x, s.y, 13, clamp(v / 500, .25, 1.1)); if (v > 200) sound.fx('skip'); } }
       if (w.landAt(s.x, s.y) > -.06) { const [gx, gy] = w.uphill(s.x, s.y), into = s.vx * gx + s.vy * gy; if (into > 0) { s.vx -= gx * into * 1.7; s.vy -= gy * into * 1.7; sound.fx('knock'); } s.x -= gx * 3; s.y -= gy * 3; }
-      s.x = clamp(s.x, 24, w.W - 24); s.y = clamp(s.y, 24, w.H - 24);
+      s.x = clamp(s.x, 24, w.W - 24); s.y = clamp(s.y, 24, w.H - (w.tall ? 88 / w.scale : 24));
       for (const q of stars) if (q !== s && !q.set && q !== held && q.born >= 0) { const dx = s.x - q.x, dy = s.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 32) { const push = (32 - d) / 2; s.x += dx / d * push; s.y += dy / d * push; q.x -= dx / d * push; q.y -= dy / d * push; const imp = (q.vx - s.vx) * dx / d + (q.vy - s.vy) * dy / d; if (imp > 0) { s.vx += dx / d * imp * .9; s.vy += dy / d * imp * .9; q.vx -= dx / d * imp * .9; q.vy -= dy / d * imp * .9; sound.fx('bump'); } } }
     }
     sparks = sparks.filter(p => (p.t += dt * 1.3) < 1); if (done === gaps.length) { flash += dt; if (flash > 6.5) deal(w); }

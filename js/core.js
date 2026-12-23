@@ -1,14 +1,14 @@
-import { TAU, clamp, lerp, smooth, angleTo, rng } from './math.js';
+import { TAU, clamp, lerp, smooth, angleTo, rng, store } from './math.js';
 import { sound } from './sound.js';
 import { drawTree } from './scenery.js';
 import { buildCursorPicker } from './cursor.js';
 export { TAU, clamp, lerp, smooth, angleTo, rng, sound };
 
-export const touch = matchMedia('(pointer: coarse)').matches;
+const touch = matchMedia('(pointer: coarse)').matches;
 export const Tap = touch ? 'Tap' : 'Click';
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function makeNoise(seed) {
+function makeNoise(seed) {
   const h = (x, y) => {
     let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -23,11 +23,6 @@ export function makeNoise(seed) {
 
 /* ---------- the day: shared by every page until you ask for a new one ---------- */
 
-const store = {
-  get(area, key, fallback) { try { return JSON.parse(area.getItem(key)) ?? fallback; } catch { return fallback; } },
-  set(area, key, value) { try { area.setItem(key, JSON.stringify(value)); } catch { /* private mode: play on without saving */ } },
-};
-
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const PALETTES = {
   dawn:    { deep: '#5b8fe0', mid: '#7fb0f0', shallow: '#b5d8fb', foam: '#ffffff', sand: '#ffe0d2', soil: '#d98f86', a: '#a6dc93', b: '#9cd589', shade: 'rgba(52,34,110,.2)', cast: [16, 14] },
@@ -40,33 +35,37 @@ const TIME_WORDS = { dawn: 'Early morning', day: 'Midday', evening: 'Evening', n
 
 export function getDay() {
   const asked = Number(new URLSearchParams(location.search).get('day'));
-  let seed = Number.isInteger(asked) && asked > 0 ? asked : store.get(sessionStorage, 'pib-day', 0);
+  let seed = Number.isInteger(asked) && asked > 0 ? asked : store.get('sessionStorage', 'pib-day', 0);
   if (!seed) seed = 1 + Math.floor(Math.random() * 99999);
-  store.set(sessionStorage, 'pib-day', seed);
+  store.set('sessionStorage', 'pib-day', seed);
   const r = rng(seed * 7919);
   const time = r.pick(['dawn', 'day', 'day', 'evening', 'night']);
   const weather = r.pick(['clear', 'clear', 'rain', 'mist', 'petals']);
   return { seed, time, weather, words: `${TIME_WORDS[time]}, ${WEATHER_WORDS[weather]}` };
 }
-export function newDay() {
+export function newDay(time) {
+  if (document.documentElement.dataset.curtain === 'shut') return;
   const before = getDay();
-  let seed, r;
+  let seed, r, next;
   do {
     seed = 1 + Math.floor(Math.random() * 99999);
     r = rng(seed * 7919);
-  } while (r.pick(['dawn', 'day', 'day', 'evening', 'night']) === before.time);
-  store.set(sessionStorage, 'pib-day', seed);
+    next = r.pick(['dawn', 'day', 'day', 'evening', 'night']);
+  } while (next === before.time);
+  store.set('sessionStorage', 'pib-day', seed);
   const url = new URL(location.href);
   url.searchParams.delete('day');
-  location.replace(url);
+  const root = document.documentElement, go = () => location.replace(url), sky = PALETTES[time ?? next].mid;
+  try { sessionStorage.setItem('pib-curtain', sky); } catch { return go(); }
+  root.style.setProperty('--curtain', sky); root.dataset.curtain = 'shut'; sound.leave(); setTimeout(go, 480);
 }
 
 export const book = {
-  all: () => store.get(localStorage, 'pib-book', {}),
+  all: () => store.get('localStorage', 'pib-book', {}),
   add(id, size = 0) {
     const all = book.all(), was = all[id];
     all[id] = { n: (was?.n ?? 0) + 1, best: Math.max(was?.best ?? 0, size) };
-    store.set(localStorage, 'pib-book', all);
+    store.set('localStorage', 'pib-book', all);
     return !was;
   },
   clear: () => { try { localStorage.removeItem('pib-book'); } catch { /* nothing saved */ } },
@@ -100,7 +99,7 @@ void main(){
   vec3 top=mix(sand,grass,smoothstep(-f,f,h-.075));
   col=mix(col,top,smoothstep(-f,f,h));
   float m=vn(p*.0045+vec2(uT*.02,0.))*.7+vn(p*.011-vec2(uT*.015,0.))*.3;
-  col=mix(col,foam,uMist*(.1+.3*smoothstep(.5,.54,m)*smoothstep(f,-f,h)));
+  col=mix(col,foam,uMist*(.1+.3*smoothstep(.3,.8,m)*smoothstep(f,-f,h)));
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -226,7 +225,7 @@ export function stage(name, scene) {
   const P = world.pointer;
   const place = e => { const x = e.clientX / world.scale, y = e.clientY / world.scale; P.vx += x - P.x; P.vy += y - P.y; P.x = x; P.y = y; P.keys = false; };
   front.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || !e.isPrimary) return;
     e.preventDefault(); document.body.classList.remove('keys'); front.focus({ preventScroll: true });
     if (!P.seen || e.pointerType !== 'mouse') { P.x = e.clientX / world.scale; P.y = e.clientY / world.scale; }
     place(e); P.vx = P.vy = 0; P.down = P.seen = true;
@@ -235,7 +234,7 @@ export function stage(name, scene) {
   });
   addEventListener('pointermove', e => { if (e.isPrimary) { place(e); if (!P.seen) { P.vx = P.vy = 0; } P.seen = true; } });
   const lift = () => { if (P.down) { P.down = false; scene.release?.(world); } };
-  addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, o => { if (o.isPrimary) lift(); });
   front.addEventListener('contextmenu', e => e.preventDefault());
 
   const held = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -256,6 +255,7 @@ export function stage(name, scene) {
   addEventListener('blur', () => { held.clear(); lift(); });
 
   sound.setup(name, day);
+  addEventListener('pageshow', e => { if (e.persisted && store.get('sessionStorage', 'pib-day', day.seed) !== day.seed) location.reload(); });
   buildControls(name, day, scene);
 
   /** Trees stand on the land near the edges and lean away when the pointer brushes past. */
@@ -348,7 +348,7 @@ export function stage(name, scene) {
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(resize, 120); });
   resize();
   scene.start(world);
-  requestAnimationFrame(now => { last = now; tick(now); });
+  requestAnimationFrame(now => { last = now; tick(now); requestAnimationFrame(() => { if (document.documentElement.dataset.curtain) document.documentElement.dataset.curtain = 'open'; }); });
   window.game = { world, scene, advance, freeze(v = true) { if (stopped && !v) { stopped = false; requestAnimationFrame(tick); } stopped = v; } };
   return world;
 }
@@ -366,16 +366,18 @@ export function buildNav(name) {
   }
 }
 
+export function soundButton() {
+  const s = document.createElement('button'); s.type = 'button';
+  const label = () => { s.textContent = sound.on ? 'Sound on' : 'Sound off'; s.setAttribute('aria-pressed', sound.on); };
+  s.addEventListener('click', e => { sound.toggle(); label(); if (e.detail) s.blur(); }); label(); return s;
+}
 function buildControls(name, day, scene) {
   buildNav(name);
   const box = document.getElementById('controls');
   if (!box) return;
-  const s = document.createElement('button'); s.type = 'button';
-  const label = () => { s.textContent = sound.on ? 'Sound on' : 'Sound off'; s.setAttribute('aria-pressed', sound.on); };
-  s.addEventListener('click', () => { sound.toggle(); label(); }); label();
   const d = document.createElement('button'); d.type = 'button'; d.textContent = scene.again ?? 'New day';
-  d.addEventListener('click', newDay);
-  box.append(s, d); buildCursorPicker(box);
+  d.addEventListener('click', () => newDay(scene.time));
+  box.append(soundButton(), d); buildCursorPicker(box);
   const words = document.getElementById('weather');
   if (words) words.textContent = scene.words ?? day.words;
 }

@@ -12,7 +12,7 @@ export function showCard(item, { fresh, size, seed, action, done }) {
   const p = document.createElement('p'); p.textContent = item.note;
   const facts = document.createElement('p'); facts.className = 'facts';
   facts.textContent = [size, fresh ? 'new in your book' : 'you\'ve met before'].filter(Boolean).join(', ').replace(/^./, s => s.toUpperCase());
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'main'; b.textContent = action; b.addEventListener('click', done, { once: true });
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'main'; b.textContent = action; b.addEventListener('click', done, { once: true }); b.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
   box.append(pic, h, facts, p, b); box.hidden = false; b.focus({ preventScroll: true });
   const c = pic.getContext('2d'), t0 = performance.now(); last = item;
   const loop = now => {
