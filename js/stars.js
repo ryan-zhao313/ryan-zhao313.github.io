@@ -24,27 +24,27 @@ const scene = {
   resized(w, kx, ky) { layout(w); gaps.forEach(g => Object.assign(g, gapAt(g.p))); for (const s of stars) if (s.set) { s.x = s.set.x; s.y = s.set.y; } else { s.x *= kx; s.y *= ky; } held = null; },
   press(w) {
     const P = w.pointer; let best = null, bd = 62; for (const s of stars) if (!s.set && s.born >= 0) { const d = Math.hypot(s.x - P.x, s.y - P.y); if (d < bd) { bd = d; best = s; } }
-    if (best) { held = best; held.ox = P.x; held.oy = P.y; best.vx = best.vy = 0; sound.pick(3, .07); } else { w.splash(P.x, P.y, 20, 1.3); sound.plop(1.2); }
+    if (best) { held = best; held.ox = P.x; held.oy = P.y; best.vx = best.vy = 0; sound.fx('grab'); } else { w.splash(P.x, P.y, 20, 1.3); sound.fx('splash'); }
   },
   release(w) {
     if (!held) return; const P = w.pointer, dx = held.ox - P.x, dy = held.oy - P.y, d = Math.hypot(dx, dy);
-    if (d > 12) { const v = Math.min(d, 190) * 6.1; held.vx = dx / d * v; held.vy = dy / d * v; held.hop = 0; sound.glide(360, 760, .3, .09); w.splash(held.x, held.y, 20, 1.6); } held = null;
+    if (d > 12) { const v = Math.min(d, 190) * 6.1; held.vx = dx / d * v; held.vy = dy / d * v; held.hop = 0; sound.fx('fling'); w.splash(held.x, held.y, 20, 1.6); } held = null;
   },
   update(w, dt) {
     for (const s of stars) {
-      if (s.born < 0) { s.born += dt; if (s.born >= 0) { w.splash(s.x, s.y, 20, 1.9); sound.plop(.8); } continue; }
+      if (s.born < 0) { s.born += dt; if (s.born >= 0) { w.splash(s.x, s.y, 20, 1.9); sound.fx('twinkle'); } continue; }
       if (s.set) { s.x = lerp(s.x, s.set.x, Math.min(1, dt * 9)); s.y = lerp(s.y, s.set.y, Math.min(1, dt * 9)); continue; }
       if (s === held) continue;
       const v = Math.hypot(s.vx, s.vy), drag = Math.exp(-dt * 1.35); s.vx *= drag; s.vy *= drag; s.spin += v * dt * .012;
       for (const g of gaps) if (!g.full) {
         const dx = g.x - s.x, dy = g.y - s.y, d = Math.hypot(dx, dy) || 1;
         if (d < 95) { const f = (1 - d / 95) * 2100; s.vx += dx / d * f * dt; s.vy += dy / d * f * dt; s.vx *= 1 - dt * 3; s.vy *= 1 - dt * 3; }
-        if (d < 26 && v < 560) { g.full = true; s.set = g; done++; sound.pick(done - 1, .14); w.splash(g.x, g.y, 24, 1.9); for (let i = 0; i < 14; i++) sparks.push({ x: g.x, y: g.y, a: Math.random() * TAU, v: 40 + Math.random() * 120, t: 0 }); if (done === gaps.length) finish(w); else if (done === 1) w.hint(`That's one. ${gaps.length - 1} gaps left.`); break; }
+        if (d < 26 && v < 560) { g.full = true; s.set = g; done++; sound.fx('note', done - 1); w.splash(g.x, g.y, 24, 1.9); for (let i = 0; i < 14; i++) sparks.push({ x: g.x, y: g.y, a: Math.random() * TAU, v: 40 + Math.random() * 120, t: 0 }); if (done === gaps.length) finish(w); else if (done === 1) w.hint(`That's one. ${gaps.length - 1} gaps left.`); break; }
       }
-      s.x += s.vx * dt; s.y += s.vy * dt; s.hop += v * dt; if (s.hop > 58) { s.hop = 0; if (v > 60) { w.splash(s.x, s.y, 13, clamp(v / 500, .25, 1.1)); if (v > 200) sound.tick(); } }
-      if (w.landAt(s.x, s.y) > -.06) { const [gx, gy] = w.uphill(s.x, s.y), into = s.vx * gx + s.vy * gy; if (into > 0) { s.vx -= gx * into * 1.7; s.vy -= gy * into * 1.7; sound.knock(); } s.x -= gx * 3; s.y -= gy * 3; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.hop += v * dt; if (s.hop > 58) { s.hop = 0; if (v > 60) { w.splash(s.x, s.y, 13, clamp(v / 500, .25, 1.1)); if (v > 200) sound.fx('skip'); } }
+      if (w.landAt(s.x, s.y) > -.06) { const [gx, gy] = w.uphill(s.x, s.y), into = s.vx * gx + s.vy * gy; if (into > 0) { s.vx -= gx * into * 1.7; s.vy -= gy * into * 1.7; sound.fx('knock'); } s.x -= gx * 3; s.y -= gy * 3; }
       s.x = clamp(s.x, 24, w.W - 24); s.y = clamp(s.y, 24, w.H - 24);
-      for (const q of stars) if (q !== s && !q.set && q !== held && q.born >= 0) { const dx = s.x - q.x, dy = s.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 32) { const push = (32 - d) / 2; s.x += dx / d * push; s.y += dy / d * push; q.x -= dx / d * push; q.y -= dy / d * push; const imp = (q.vx - s.vx) * dx / d + (q.vy - s.vy) * dy / d; if (imp > 0) { s.vx += dx / d * imp * .9; s.vy += dy / d * imp * .9; q.vx -= dx / d * imp * .9; q.vy -= dy / d * imp * .9; sound.pick(7, .04); } } }
+      for (const q of stars) if (q !== s && !q.set && q !== held && q.born >= 0) { const dx = s.x - q.x, dy = s.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 32) { const push = (32 - d) / 2; s.x += dx / d * push; s.y += dy / d * push; q.x -= dx / d * push; q.y -= dy / d * push; const imp = (q.vx - s.vx) * dx / d + (q.vy - s.vy) * dy / d; if (imp > 0) { s.vx += dx / d * imp * .9; s.vy += dy / d * imp * .9; q.vx -= dx / d * imp * .9; q.vy -= dy / d * imp * .9; sound.fx('bump'); } } }
     }
     sparks = sparks.filter(p => (p.t += dt * 1.3) < 1); if (done === gaps.length) { flash += dt; if (flash > 6.5) deal(w); }
   },
@@ -71,6 +71,6 @@ const scene = {
     for (const f of drifting) { f.x += Math.sin(w.t * .3 + f.p) * dt * .012; f.y += Math.cos(w.t * .23 + f.p * 2) * dt * .012; const x = f.x * w.W, y = f.y * w.H; if (w.landAt(x, y) < 0) continue; c.globalAlpha = Math.max(0, Math.sin(w.t * 1.1 + f.p)) * .9; const g = c.createRadialGradient(x, y, 0, x, y, 17); g.addColorStop(0, '#f1ff9a'); g.addColorStop(.2, 'rgba(214,255,120,.6)'); g.addColorStop(1, 'rgba(200,255,100,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 17, 0, TAU); c.fill(); } c.globalAlpha = 1;
   },
 };
-function finish(w) { const fresh = book.add(shape.id); setTimeout(() => sound.chime(2), 350); w.hint(`${shape.name}. ${shape.note}${fresh ? ' It\'s in your book.' : ''}`); }
+function finish(w) { const fresh = book.add(shape.id); setTimeout(() => sound.fx('finale'), 350); w.hint(`${shape.name}. ${shape.note}${fresh ? ' It\'s in your book.' : ''}`); }
 stage('stars', scene);
 window.game.debug = () => ({ done, shape: shape.id, gaps: gaps.map(g => ({ x: g.x, y: g.y, full: g.full })), stars: stars.map(s => ({ x: s.x, y: s.y, set: !!s.set, v: Math.hypot(s.vx, s.vy) })) });

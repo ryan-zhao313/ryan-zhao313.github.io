@@ -2,19 +2,21 @@ import { stage, Tap, clamp, lerp, angleTo, TAU, sound, book, rng, smooth, calm }
 import { HERD, drawBeast, drawDog } from './creatures.js';
 import { contact, dim, drawTuft } from './scenery.js';
 
-const dog = { x: 0, y: 0, v: 0, t: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 122, gate: 0, half: .5 };
+const dog = { x: 0, y: 0, v: 0, t: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 134, gate: 0, half: .5 };
 let herd = [], home = 0, stones = [], flowers = [], tufts = [], barks = [], dusk = 0, total = 8;
 
 /** Where each one stands once it is in: furthest from the gate first, so nobody blocks the way. */
-const slot = i => { if (i === 0) return { x: 0, y: 0 }; const n = total - 1, k = Math.ceil((i - 1) / 2) * (i % 2 ? 1 : -1), a = pen.gate + Math.PI + k * TAU / (n + .4), r = pen.r * .67; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; };
+const slot = i => { if (i === 0) return { x: 0, y: 14 }; const n = total - 1, k = Math.ceil((i - 1) / 2) * (i % 2 ? 1 : -1), a = pen.gate + Math.PI + k * TAU / (n + .4), r = pen.r - 60; return { x: Math.cos(a) * r, y: Math.sin(a) * r + 14 }; };
+/** How far from the wall one must stand so its body, drawn upwards from its feet, stays off the stones. */
+const clearOf = (o, nx, ny) => Math.abs(nx) * (o.sp.len * .58 + 17) + (ny > 0 ? ny * (o.sp.len + 6) : -ny * 36);
 
 const scene = {
   sorts: true, trees: 18,
   treeAt: (x, y, w) => (Math.min(x, w.W - x) < 62 || y < 96 || y > w.H - 8) && Math.hypot(x - pen.x, y - pen.y) > pen.r + 90,
   shape(w, r) {
     const side = r() < .5 ? .2 : .8, low = r() < .5;
-    pen.x = w.tall ? w.W * .5 : w.W * side; pen.y = w.tall ? w.H * (low ? .7 : .28) : w.H * r.range(.4, .6);
-    pen.r = w.tall ? 126 : 142; pen.gate = Math.atan2(w.H / 2 - pen.y, w.W / 2 - pen.x) + r.range(-.25, .25);
+    pen.r = w.tall ? 134 : clamp(w.H * .22, 142, 168); pen.x = w.tall ? w.W * .5 : w.W * side; pen.y = w.tall ? w.H * (low ? .7 : .28) : w.H * r.range(.4, .6);
+    pen.gate = Math.atan2(w.H / 2 - pen.y, w.W / 2 - pen.x) + r.range(-.25, .25);
     const px = w.tall ? r.range(.3, .7) : 1 - side + (side > .5 ? r.range(.05, .2) : -r.range(.05, .2)); w.pond = { x: px * w.W, y: (w.tall ? (low ? .24 : .74) : r.range(.24, .76)) * w.H, r: r.range(70, 125), k: r.range(.7, 1.4) };
   },
   land(x, y, w, n) { const p = w.pond, d = Math.hypot((x - p.x) * p.k, (y - p.y) / p.k) / p.r; return clamp(-.62 + d * .6 + (n(x / 60, y / 60) - .5) * .3, -.8, .55) + (d > 1.8 ? (n(x / 210, y / 210) - .5) * .8 : 0) * smooth(1.8, 2.6, d); },
@@ -36,15 +38,15 @@ const scene = {
     flowers = flowers.map(f => ({ ...f, x: f.x * kx, y: f.y * ky })); tufts = tufts.map(f => ({ ...f, x: f.x * kx, y: f.y * ky }));
   },
   press(w) {
-    barks.push({ x: dog.x, y: dog.y, t: 0 }); sound.bark();
+    barks.push({ x: dog.x, y: dog.y, t: 0 }); const nap = herd.find(o => o.asleep && !o.home && Math.hypot(o.x - dog.x, o.y - dog.y) <= 270); sound.fx('bark'); if (nap) setTimeout(() => sound.fx('wake', nap.sp.voice), 340);
     for (const o of herd) { const d = Math.hypot(o.x - dog.x, o.y - dog.y); if (o.home || d > 270) continue; if (o.asleep) { o.asleep = false; w.hint(`${o.sp.name} is up. Reluctantly.`); } o.panic = 1; const k = (270 - d) * .7 * o.sp.speed; o.vx += (o.x - dog.x) / (d || 1) * k; o.vy += (o.y - dog.y) / (d || 1) * k; }
   },
   update(w, dt) {
     const P = w.pointer, tx = P.seen ? P.x : dog.x, ty = P.seen ? P.y : dog.y, dx = tx - dog.x, dy = ty - dog.y, far = Math.hypot(dx, dy), want = far < 10 ? 0 : Math.min(330, far * 3.4);
     dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { if (Math.abs(dx) > 12) dog.side = Math.sign(dx); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } dog.face = lerp(dog.face, dog.side, Math.min(1, dt * 14)); dog.t += dt * (.3 + dog.v / 260);
-    const wall = Math.hypot(dog.x - pen.x, dog.y - pen.y), side = Math.atan2(dog.y - pen.y, dog.x - pen.x); dog.z = Math.abs(angleTo(side, pen.gate)) < pen.half ? 0 : 46 * smooth(52, 8, Math.abs(wall - pen.r));
+    const wall = Math.hypot(dog.x - pen.x, dog.y - pen.y), side = Math.atan2(dog.y - pen.y, dog.x - pen.x); const up = dog.z; dog.z = Math.abs(angleTo(side, pen.gate)) < pen.half ? 0 : 46 * smooth(52, 8, Math.abs(wall - pen.r)); if (!up && dog.z) sound.fx('hop');
     for (const o of herd) { const x = dog.x - o.x, y = dog.y - o.y, d = Math.hypot(x, y) || 1, gap = 34 + o.sp.len * .6; if (d < gap && !dog.z) { dog.x += x / d * (gap - d) * Math.min(1, dt * 12); dog.y += y / d * (gap - d) * Math.min(1, dt * 12); } }
-    if (w.landAt(dog.x, dog.y) < 0 && dog.v > 30 && Math.random() < dt * 12) { w.splash(dog.x, dog.y, 16, 1); if (Math.random() < .2) sound.hush(800, .2, .1); }
+    if (w.landAt(dog.x, dog.y) < 0 && dog.v > 30 && Math.random() < dt * 12) { w.splash(dog.x, dog.y, 16, 1); if (Math.random() < .2) sound.fx('paddle'); }
     const loose = herd.filter(o => !o.home); let mx = 0, my = 0; for (const o of loose) { mx += o.x; my += o.y; } mx /= loose.length || 1; my /= loose.length || 1;
     for (const o of herd) {
       o.t += dt; o.panic = Math.max(0, o.panic - dt * .9); let ax = 0, ay = 0; const ex = o.x - dog.x, ey = o.y - dog.y, d = Math.hypot(ex, ey) || 1, cx = o.x - pen.x, cy = o.y - pen.y, cd = Math.hypot(cx, cy) || 1;
@@ -62,10 +64,11 @@ const scene = {
       o.x += o.vx * dt; o.y += o.vy * dt;
       const nx = o.x - pen.x, ny = o.y - pen.y, nd = Math.hypot(nx, ny) || 1, gap = Math.abs(angleTo(Math.atan2(ny, nx), pen.gate)) < pen.half - .06, thick = 26;
       if (o.home) { if (nd > pen.r - thick) { o.x = pen.x + nx / nd * (pen.r - thick); o.y = pen.y + ny / nd * (pen.r - thick); } }
+      else if (!gap && cd >= pen.r + thick && nd < pen.r + clearOf(o, nx / nd, ny / nd)) { const k = Math.min(pen.r + clearOf(o, nx / nd, ny / nd) - nd, 200 * dt); o.x += nx / nd * k; o.y += ny / nd * k; }
       else if (!gap && Math.abs(nd - pen.r) < thick) { const k = cd >= pen.r ? pen.r + thick : pen.r - thick; o.x = pen.x + nx / nd * k; o.y = pen.y + ny / nd * k; }
-      if (!o.home && nd < pen.r - 34) { o.home = true; o.place = home++; o.graze = 0; const fresh = book.add(o.sp.id); o.cheer = 1.6; sound.chime(home); sound.mumble(o.sp.voice); const left = herd.length - home; w.hint(left ? `${o.sp.name} is in. ${fresh ? o.sp.note + ' ' : ''}${left} to go.` : 'Everyone\'s in. Good dog. A new day brings a new herd.'); }
+      if (!o.home && nd < pen.r - 34) { o.home = true; o.place = home++; o.graze = 0; const fresh = book.add(o.sp.id); o.cheer = 1.6; const left = herd.length - home; if (left) sound.fx('home', [home, o.sp.voice]); else sound.fx('finale'); w.hint(left ? `${o.sp.name} is in. ${fresh ? o.sp.note + ' ' : ''}${left} to go.` : 'Everyone\'s in. Good dog. A new day brings a new herd.'); }
       if (Math.abs(o.vx) > 9) o.side = Math.sign(o.vx); o.face = lerp(o.face, o.side, Math.min(1, dt * 12)); o.cheer = Math.max(0, o.cheer - dt);
-      if (!o.asleep && Math.random() < dt * .012) sound.mumble(o.sp.voice);
+      if (!o.asleep && Math.random() < dt * .012) sound.fx('voice', o.sp.voice);
     }
     dusk = lerp(dusk, home / herd.length, dt * .6); barks = barks.filter(b => (b.t += dt * 2) < 1);
   },

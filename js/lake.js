@@ -44,8 +44,8 @@ function aim(w) {
 }
 /** The catch goes in the book, and somebody new swims in from the far side. */
 function next(w) {
-  if (!caught) return; caught = null; hideCard(); mode = 'idle'; met++; sound.pick(2, .09);
-  if (fish.length < (w.tall ? 8 : 11)) { const f = newFish(w); fish.push(f); w.splash(f.x, f.y, 34); w.splash(f.x, f.y, 18); sound.plop(1.4); w.hint(met === 1 ? 'Someone new just swam in. Hold to cast again.' : `${f.sp.name} just swam in.`); } else w.hint('Hold to cast again.');
+  if (!caught) return; caught = null; hideCard(); mode = 'idle'; met++;
+  if (fish.length < (w.tall ? 8 : 11)) { const f = newFish(w); fish.push(f); w.splash(f.x, f.y, 34); w.splash(f.x, f.y, 18); sound.fx('arrive'); w.hint(met === 1 ? 'Someone new just swam in. Hold to cast again.' : `${f.sp.name} just swam in.`); } else w.hint('Hold to cast again.');
   document.getElementById('play').focus({ preventScroll: true });
 }
 
@@ -66,20 +66,20 @@ const scene = {
   },
   resized(w, kx, ky) { for (const o of [...fish, ...pads]) { o.x *= kx; o.y *= ky; } if (mode !== 'show') { drop(); mode = 'idle'; } },
   press(w) {
-    if (mode === 'bite') { mode = 'reel'; pulled = 0; guest.hx = undefined; burst(float.x, float.y, 18, 'drop', 1.25); burst(float.x, float.y, 7, 'star', .9); w.splash(float.x, float.y, 58); sound.plop(1.3); sound.pick(4, .1); w.splash(float.x, float.y, 34); w.hint('Keep holding.'); return; }
+    if (mode === 'bite') { mode = 'reel'; pulled = 0; guest.hx = undefined; burst(float.x, float.y, 18, 'drop', 1.25); burst(float.x, float.y, 7, 'star', .9); w.splash(float.x, float.y, 58); sound.fx('strike'); w.splash(float.x, float.y, 34); w.hint('Keep holding.'); return; }
     if (mode === 'show') { if (w.t - shown > .7) next(w); return; }
-    if (mode === 'wait' && guest?.near) { guest.near = false; guest.a += 2.4; burst(float.x, float.y, 6, 'drop', .7); drop(); w.hint('Too soon! Wait for the !'); return; }
+    if (mode === 'wait' && guest?.near) { guest.near = false; guest.a += 2.4; burst(float.x, float.y, 6, 'drop', .7); drop(); sound.fx('spook'); w.hint('Too soon! Wait for the !'); return; }
     if (mode === 'idle' || mode === 'wait') { if (guest?.sp) guest.wary = 1; guest = null; mode = 'aim'; reach = 90; spot = null; w.hint('Further, further... let go to drop it.'); }
   },
   release(w) {
     if (mode !== 'aim') return; spot = aim(w);
     if (!spot) { mode = 'idle'; w.hint('Point at the water, then hold.'); return; }
-    mode = 'fly'; float.t = 0; float.from = { x: boat.x + side * 50, y: boat.y - 80 }; sound.hush(1500, .3, .07);
+    mode = 'fly'; float.t = 0; float.from = { x: boat.x + side * 50, y: boat.y - 80 }; sound.fx('swing');
   },
   update(w, dt) {
     const P = w.pointer; float.bob = Math.max(0, float.bob - dt * 3);
-    if (mode === 'aim') { const was = reach; reach = Math.min(reach + dt * 430, Math.hypot(w.W, w.H)); spot = aim(w); if (Math.floor(was / 70) < Math.floor(reach / 70) && reach < 900) sound.pick(Math.floor(reach / 110), .04); }
-    if (mode === 'fly') { float.t = Math.min(1, float.t + dt / .42); float.x = lerp(float.from.x, spot.x, float.t); float.y = lerp(float.from.y, spot.y, float.t); if (float.t === 1) { mode = 'wait'; float.still = 0; w.splash(float.x, float.y, 30); burst(float.x, float.y, 9, 'drop', .8); sound.plop(); for (const f of fish) if (Math.hypot(f.x - float.x, f.y - float.y) < 340) f.gaze = 1.3; w.hint('Now wait. Little nibbles don\'t count.'); } }
+    if (mode === 'aim') { const was = reach; reach = Math.min(reach + dt * 430, Math.hypot(w.W, w.H)); spot = aim(w); if (Math.floor(was / 70) < Math.floor(reach / 70) && reach < 900) sound.fx('payout', Math.floor(reach / 110)); }
+    if (mode === 'fly') { float.t = Math.min(1, float.t + dt / .42); float.x = lerp(float.from.x, spot.x, float.t); float.y = lerp(float.from.y, spot.y, float.t); if (float.t === 1) { mode = 'wait'; float.still = 0; w.splash(float.x, float.y, 30); burst(float.x, float.y, 9, 'drop', .8); sound.fx('splash', 1); for (const f of fish) if (Math.hypot(f.x - float.x, f.y - float.y) < 340) f.gaze = 1.3; w.hint('Now wait. Little nibbles don\'t count.'); } }
     if (mode === 'wait') {
       float.still += dt;
       if (!guest && float.still > .35) {
@@ -87,24 +87,24 @@ const scene = {
         else guest = fish.filter(f => f.wary <= 0 && Math.hypot(f.x - float.x, f.y - float.y) < (float.still > 2.5 ? 1e4 : 300)).sort((a, b) => Math.hypot(a.x - float.x, a.y - float.y) - Math.hypot(b.x - float.x, b.y - float.y))[0] ?? null;
       }
       if (guest && !guest.near && float.still > .3 && (!guest.sp || Math.hypot(guest.x - float.x, guest.y - float.y) < guest.L * .5 + 11 && Math.abs(angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x))) < .35)) { guest.near = true; guest.nibbles = Math.random() < .25 ? 0 : Math.random() < .65 ? 1 : 2; guest.next = .25; }
-      if (guest?.near && (guest.next -= dt) < 0 && guest.nibbles-- > 0) { guest.next = .55 + Math.random() * .5; float.bob = 1; w.splash(float.x, float.y, 17); burst(float.x, float.y, 3, 'bubble'); sound.tick(); }
-      else if (guest?.near && guest.next < 0) { guest.near = false; mode = 'bite'; bite = 2.6; burst(float.x, float.y, 12, 'drop'); burst(float.x, float.y, 7, 'bubble'); sound.plop(1.1); sound.pick(5, .11, .06); sound.pick(7, .11, .16); w.splash(float.x, float.y, 28); w.hint(P.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.'); }
+      if (guest?.near && (guest.next -= dt) < 0 && guest.nibbles-- > 0) { guest.next = .55 + Math.random() * .5; float.bob = 1; w.splash(float.x, float.y, 17); burst(float.x, float.y, 3, 'bubble'); sound.fx('nibble'); }
+      else if (guest?.near && guest.next < 0) { guest.near = false; mode = 'bite'; bite = 2.6; burst(float.x, float.y, 12, 'drop'); burst(float.x, float.y, 7, 'bubble'); sound.fx('bite'); w.splash(float.x, float.y, 28); w.hint(P.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.'); }
     } else if (mode === 'bite') { const was = bite; bite -= dt; dive = Math.min(1, dive + dt * 5); if (Math.floor(was * 3.4) > Math.floor(bite * 3.4)) { w.splash(float.x, float.y, 26); burst(float.x, float.y, 2, 'bubble'); }
       if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x)) * Math.min(1, dt * 10); const back = guest.L * .47 + 3 + Math.sin(w.t * 16) * 4, k = Math.min(1, dt * 12); guest.x = lerp(guest.x, float.x - Math.cos(guest.a) * back, k); guest.y = lerp(guest.y, float.y - Math.sin(guest.a) * back, k); guest.v = 90; }
-      if (bite < 0) { drop(); w.hint('It wandered off. Hold when you see the !'); } }
+      if (bite < 0) { drop(); sound.fx('miss'); w.hint('It wandered off. Hold when you see the !'); } }
     else if (mode === 'reel') {
       const before = pulled; pulled = P.down ? pulled + dt / clamp(.9 + guest.size / 80, 1, 2.6) : Math.max(0, pulled - dt * .1); tug = lerp(tug, P.down ? 1 : 0, dt * 8);
-      if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.pick(Math.floor(pulled * 8), .055); const n = nose(guest); w.splash(n.x, n.y, 24); burst(n.x, n.y, 3, 'drop', .8); burst(guest.x, guest.y, 1, 'bubble'); }
+      if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.fx('reel', Math.floor(pulled * 8)); const n = nose(guest); w.splash(n.x, n.y, 24); burst(n.x, n.y, 3, 'drop', .8); burst(guest.x, guest.y, 1, 'bubble'); }
       if (guest.hx === undefined) { guest.hx = guest.x; guest.hy = guest.y; const a = Math.atan2(guest.y - boat.y + 14, guest.x - boat.x); guest.tx = boat.x + Math.cos(a) * (135 + guest.L * .3); guest.ty = boat.y - 14 + Math.sin(a) * ((a < 0 ? 140 : 88) + guest.L * .3); }
       const k = smooth(0, 1, pulled) * .9, wig = Math.sin(w.t * 9) * 12 * (1 - pulled); guest.x = lerp(guest.hx, guest.tx, k) + wig; guest.y = lerp(guest.hy, guest.ty, k);
       if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(guest.hy - boat.y, guest.hx - boat.x) + Math.PI + Math.sin(w.t * 9) * .3) * Math.min(1, dt * 9); guest.v = 120; } const n = nose(guest); float.x = n.x; float.y = n.y;
       if (!P.down && pulled > .02) w.hint('Hold to keep pulling. It won\'t get away.');
-      if (pulled >= 1) { mode = 'land'; guest.up = 0; guest.hx = guest.x; guest.hy = guest.y; w.splash(guest.x, guest.y, 70); burst(guest.x, guest.y, 26, 'drop', 1.5); sound.plop(1.7); }
+      if (pulled >= 1) { mode = 'land'; guest.up = 0; guest.hx = guest.x; guest.hy = guest.y; w.splash(guest.x, guest.y, 70); burst(guest.x, guest.y, 26, 'drop', 1.5); sound.fx('leap'); }
     } else if (mode === 'land') {
       const g = guest; g.up = Math.min(1, g.up + dt / .55); g.x = lerp(g.hx, boat.x, g.up); g.y = lerp(g.hy, boat.y - 60, g.up) - Math.sin(g.up * Math.PI) * 120; if (g.sp) g.a += dt * 9 * (g.hx < boat.x ? 1 : -1); const n = nose(g); float.x = n.x; float.y = n.y; if (Math.random() < dt * 40) burst(g.x, g.y, 1, 'drop', .5);
       if (g.up === 1) {
-        const item = g.sp ?? g.junk; guest = null; mode = 'show'; pulled = 0; burst(boat.x, boat.y - 70, 16, 'star', 1.5); sound.chime(); if (g.sp) { fish.splice(fish.indexOf(g), 1); junkIn--; }
-        caught = g; last = item; shown = w.t; const fresh = book.add(item.id, g.sp ? Math.round(g.size) : 0); showCard(item, { fresh, size: g.sp && cm(g.size), seed: g.seed, action: 'Keep fishing', done: () => next(w) }); w.hint('');
+        const item = g.sp ?? g.junk; guest = null; mode = 'show'; pulled = 0; burst(boat.x, boat.y - 70, 16, 'star', 1.5); if (g.sp) { fish.splice(fish.indexOf(g), 1); junkIn--; }
+        caught = g; last = item; shown = w.t; const fresh = book.add(item.id, g.sp ? Math.round(g.size) : 0); sound.fx(g.sp ? 'catch' : 'junk', fresh); showCard(item, { fresh, size: g.sp && cm(g.size), seed: g.seed, action: 'Keep fishing', done: () => next(w) }); w.hint('');
       }
     }
     if (mode !== 'bite') dive = Math.max(0, dive - dt * 6);
@@ -174,12 +174,12 @@ function drawBoat(w, back, rod) {
   const c = w.ctx, rock = calm ? 0 : Math.sin(w.t * 1.1), oval = (p, x, y, rx, ry, col) => { p.fillStyle = col; p.beginPath(); p.ellipse(x, y, rx, ry, 0, 0, TAU); p.fill(); };
   oval(c, boat.x + 6, boat.y + 20, 98, 24, w.pal.shade);
   c.save(); c.translate(boat.x, boat.y + rock * 1.5); c.rotate(rock * .012);
-  puffy(c, 110, p => { oval(p, 0, -12, 96, 25, '#fff6e2'); oval(p, 0, -11, 87, 19, '#9a5f3a'); oval(p, 0, -7, 82, 15, '#c98850'); }, .6);
+  puffy(c, 110, p => { oval(p, 0, -12, 96, 25, '#fff6e2'); oval(p, 0, -11, 87, 19, '#1d3f73'); oval(p, 0, -7, 82, 15, '#2c5a96'); }, .6);
   if (rod) rod();
-  c.save(); c.translate(-4, -34); c.rotate(-face * (tug * .07 + back * .06)); drawBeast(c, ANGLER, w.t, 106, { face, happy: mode === 'show' }); c.restore();
+  c.save(); c.translate(-4, -34); c.rotate(-face * (tug * .07 + back * .06)); drawBeast(c, ANGLER, w.t, 118, { face, happy: mode === 'show' }); c.restore();
   puffy(c, 110, p => {
     const hull = (top, col) => { p.fillStyle = col; p.beginPath(); p.moveTo(-96, -12 + top); p.quadraticCurveTo(-60, 14 + top * .9, 0, 14 + top * .9); p.quadraticCurveTo(60, 14 + top * .9, 96, -12 + top); p.quadraticCurveTo(84, 32, 44, 34); p.lineTo(-44, 34); p.quadraticCurveTo(-84, 32, -96, -12 + top); p.fill(); };
-    p.save(); hull(0, '#fff6e2'); p.clip(); p.translate(0, 8); hull(0, '#1fa3a0'); p.translate(0, 12); hull(0, '#ff6b57'); p.restore();
+    p.save(); hull(0, '#fff6e2'); p.clip(); p.translate(0, 8); hull(0, '#f2504b'); p.translate(0, 12); hull(0, '#fff6e2'); p.restore();
   });
   if (w.day.time === 'night') { c.fillStyle = '#5b3a4a'; c.fillRect(74, -40, 5, 26); c.beginPath(); c.roundRect(68, -56, 17, 19, 5); c.fill(); }
   c.restore();

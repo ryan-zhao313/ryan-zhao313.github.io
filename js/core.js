@@ -1,6 +1,7 @@
 import { TAU, clamp, lerp, smooth, angleTo, rng } from './math.js';
 import { sound } from './sound.js';
 import { drawTree } from './scenery.js';
+import { buildCursorPicker } from './cursor.js';
 export { TAU, clamp, lerp, smooth, angleTo, rng, sound };
 
 export const touch = matchMedia('(pointer: coarse)').matches;
@@ -371,10 +372,10 @@ function buildControls(name, day, scene) {
   if (!box) return;
   const s = document.createElement('button'); s.type = 'button';
   const label = () => { s.textContent = sound.on ? 'Sound on' : 'Sound off'; s.setAttribute('aria-pressed', sound.on); };
-  s.addEventListener('click', () => { sound.toggle(); label(); sound.tick(); }); label();
+  s.addEventListener('click', () => { sound.toggle(); label(); }); label();
   const d = document.createElement('button'); d.type = 'button'; d.textContent = scene.again ?? 'New day';
   d.addEventListener('click', newDay);
-  box.append(s, d);
+  box.append(s, d); buildCursorPicker(box);
   const words = document.getElementById('weather');
   if (words) words.textContent = scene.words ?? day.words;
 }

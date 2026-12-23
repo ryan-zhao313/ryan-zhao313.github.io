@@ -31,17 +31,17 @@ const scene = {
     links.forEach((a, j) => { const k = isles[j]; a.style.left = `${k.x * w.scale}px`; a.style.top = `${k.y * w.scale}px`; a.style.width = a.style.height = `${k.R * 2.1 * w.scale}px`; });
   },
   start(w) {
-    links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
+    links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; sound.fx('hum', i * 2); }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
     const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 85)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
     scene.layout(w);
   },
   resized(w) { scene.layout(w); },
   press(w) {
-    const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.pick(letters.indexOf(l), .14); } else { w.splash(P.x, P.y, 30); sound.plop(1.2); }
+    const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.fx('note', letters.indexOf(l)); } else { w.splash(P.x, P.y, 30); sound.fx('splash'); }
   },
   update(w, dt) {
-    const l = w.pointer.seen ? at(w.pointer) : null; if (l && l !== over && !w.pointer.down) { poke(l, .7); sound.pick(letters.indexOf(l), .05); } over = l;
-    for (const q of letters) { const was = q.age; q.age += dt; if (was < 0 && q.age >= 0) sound.tick(); }
+    const l = w.pointer.seen ? at(w.pointer) : null; if (l && l !== over && !w.pointer.down) { poke(l, .7); sound.fx('hum', letters.indexOf(l)); } over = l;
+    for (const q of letters) q.age += dt;
   },
   draw(w, dt) {
     const c = w.ctx, pal = w.pal, t = w.t;

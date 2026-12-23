@@ -63,32 +63,39 @@ export const HERD = [
   H('truffle', 'Truffle', 'A pig with wings. They are for show.', { build: 'pig', coat: '#ffb0c3', shade: '#ee8aa4', face: '#ff8ba7', len: 54, voice: .9 }),
 ];
 /** Fishes from the boat. Not in the book: it is busy. */
-export const ANGLER = { id: 'angler', name: 'Angler', build: 'capybara', hat: 1, sit: 1, coat: '#c08a5c', shade: '#9c693f', face: '#8d5b38' };
+export const ANGLER = { id: 'angler', name: 'Angler', build: 'bear', coat: '#ffffff', shade: '#dfe6f2', face: '#f3f6fb' };
 
 const INK = '#2a2430';
 /* The odd ones out: each drawn from the side, facing right, in the same flat style as the rest. */
 const FLAT = {
-  capybara({ sp, t, B, S, eye, cheek, leg }) {
-    if (!sp.sit) { leg(-.18); leg(.14); } const n = Math.sin(t * 1.7) * .006;
+  capybara({ sp, t, B, S, eye, cheek, leg, layer }) {
+    leg(-.18); leg(.14); layer(); const n = Math.sin(t * 1.7) * .006;
     B(-.05, .06, .32, .2, sp.coat); B(.12, -.2 + n, .04, .045, sp.shade); B(.23, -.07 + n, .18, .15, sp.coat); B(.35, -.04 + n, .075, .08, sp.face); B(.385, -.075 + n, .024, .018, INK); eye(.22, -.1 + n, .03); cheek(.21, -.02 + n);
-    if (sp.hat) { B(.18, -.2 + n, .22, .045, '#ffd98a'); B(.17, -.245 + n, .125, .085, '#ffd98a'); S('#ff5a5f', .035, .055, -.215 + n, .17, -.185 + n, .285, -.215 + n); }
-    else { B(.19, -.27 + n, .075, .07, '#ff9d2e'); S('#46b05c', .026, .19, -.335 + n, .22, -.37 + n, .255, -.36 + n); }
+    B(.19, -.27 + n, .075, .07, '#ff9d2e'); S('#46b05c', .026, .19, -.335 + n, .22, -.37 + n, .255, -.36 + n);
   },
-  pig({ sp, t, B, P, eye, cheek, leg }) {
-    leg(-.17); leg(.13); B(-.38, .03, .04, .04, sp.face); B(-.04, .06, .31, .21, sp.coat); const f = Math.sin(t * 3) * .1; B(-.17, -.1, .14, .06, '#fff', .7 + f); B(-.18, -.03, .11, .05, '#fff', .3 + f);
+  /* A polar bear in a rain hat and coat, sitting: only the boat's angler, so it has no legs. */
+  bear({ sp, t, B, S, eye, cheek, layer }) {
+    const n = Math.sin(t * 1.7) * .006, y = -.2 + n; B(-.02, .12, .21, .2, '#ffc93c'); B(.0, -.03, .15, .05, '#f0a92a'); layer();
+    for (const x of [-.13, .15]) { B(x, y - .1, .06, .06, sp.coat); B(x, y - .1, .032, .032, '#ffc4cf'); } B(.02, y, .195, .165, sp.coat); B(.12, y + .05, .095, .07, sp.face); B(.16, y + .02, .034, .025, INK); S(INK, .014, .1, y + .075, .135, y + .09, .17, y + .072);
+    eye(.055, y - .015, .032); eye(.175, y - .03, .028); cheek(.02, y + .06);
+    B(.02, y - .085, .235, .045, '#f0a92a'); B(.02, y - .125, .145, .095, '#ffc93c'); layer();
+    S('#ffc93c', .1, -.02, .08, .1, .1, .17, .03); B(.2, .01, .05, .048, sp.coat);
+  },
+  pig({ sp, t, B, P, eye, cheek, leg, layer }) {
+    leg(-.17); leg(.13); layer(); B(-.38, .03, .04, .04, sp.face); B(-.04, .06, .31, .21, sp.coat); const f = Math.sin(t * 3) * .1; B(-.17, -.1, .14, .06, '#fff', .7 + f); B(-.18, -.03, .11, .05, '#fff', .3 + f);
     P(sp.face, [.12, -.13], [.15, -.27], [.27, -.17]); B(.24, -.04, .175, .165, sp.coat); B(.36, -.01, .06, .065, sp.face); B(.35, -.01, .01, .018, '#b8446a'); B(.382, -.01, .01, .018, '#b8446a'); eye(.25, -.07); cheek(.2, .01);
   },
-  cow({ sp, B, S, cheek, leg }) {
-    leg(-.18); leg(.14); S(sp.shade, .035, -.32, .02, -.4, .1, -.38, .2); B(-.04, .055, .32, .21, sp.coat); S('#ffeccb', .05, .15, -.17, .06, -.19, .05, -.3); S('#ffeccb', .05, .34, -.17, .43, -.19, .44, -.3);
+  cow({ sp, B, S, cheek, leg, layer }) {
+    leg(-.18); leg(.14); layer(); S(sp.shade, .035, -.32, .02, -.4, .1, -.38, .2); B(-.04, .055, .32, .21, sp.coat); S('#ffeccb', .05, .15, -.17, .06, -.19, .05, -.3); S('#ffeccb', .05, .34, -.17, .43, -.19, .44, -.3);
     B(.25, -.05, .165, .165, sp.coat); B(.28, .05, .11, .075, sp.face); B(.255, .035, .013, .017, '#8a4a3a'); B(.315, .035, .013, .017, '#8a4a3a'); cheek(.16, .03); for (const [x, a] of [[.16, .2], [.25, 0], [.34, -.2]]) B(x, -.1, .065, .1, '#f7a562', a);
   },
-  penguin({ sp, stride, B, P, S, eye, cheek }) {
-    for (const [x, k] of [[-.05, 1], [.1, -1]]) { S('#ff9a3c', .05, x + stride * k * .03, .24, x + stride * k * .06, .325); B(x + .025 + stride * k * .06, .34, .075, .032, '#ff9a3c'); } B(.02, .0, .22, .28, sp.coat); B(.08, .07, .15, .18, '#fff'); B(.1, -.13, .125, .105, '#fff'); B(-.13, .08, .05, .14, sp.shade, .2 + Math.abs(stride) * .4);
+  penguin({ sp, stride, B, P, S, eye, cheek, layer }) {
+    for (const [x, k] of [[-.05, 1], [.1, -1]]) { S('#ff9a3c', .05, x + stride * k * .03, .24, x + stride * k * .06, .325); B(x + .025 + stride * k * .06, .34, .075, .032, '#ff9a3c'); } layer(); B(.02, .0, .22, .28, sp.coat); B(.08, .07, .15, .18, '#fff'); B(.1, -.13, .125, .105, '#fff'); B(-.13, .08, .05, .14, sp.shade, .2 + Math.abs(stride) * .4);
     P('#ff9a3c', [.17, -.16], [.27, -.12], [.17, -.08]); eye(.1, -.15, .03); cheek(.07, -.08); P('#ff4d6d', [.09, .01], [.01, -.035], [.01, .055]); P('#ff4d6d', [.09, .01], [.17, -.035], [.17, .055]);
   },
-  bee({ c, sp, t, L, walk, B, S, eye, cheek }) {
+  bee({ c, sp, t, L, walk, B, S, eye, cheek, layer }) {
     const y = -.02 + Math.sin(t * 3) * .015, f = Math.sin(t * (walk > .2 ? 34 : 7)) * .15; for (const [x, k] of [[-.12, 1], [.08, -1]]) S(INK, .03, x, y + .18, x + Math.sin(t * 11) * walk * k * .05, .34);
-    B(-.12, y - .23, .09, .16, '#dff0ff', -.4 + f); B(.0, y - .23, .09, .16, '#dff0ff', .1 - f); c.save(); c.beginPath(); c.ellipse(-L * .04, L * (y + .03), L * .3, L * .22, 0, 0, TAU); c.clip(); c.fillStyle = sp.coat; c.fillRect(-L, -L, L * 2, L * 2); for (const x of [-.2, -.04]) S(INK, .075, x, y - .24, x + .035, y + .03, x, y + .3); c.restore();
+    layer(); B(-.12, y - .23, .09, .16, '#dff0ff', -.4 + f); B(.0, y - .23, .09, .16, '#dff0ff', .1 - f); c.save(); c.beginPath(); c.ellipse(-L * .04, L * (y + .03), L * .3, L * .22, 0, 0, TAU); c.clip(); c.fillStyle = sp.coat; c.fillRect(-L, -L, L * 2, L * 2); for (const x of [-.2, -.04]) S(INK, .075, x, y - .24, x + .035, y + .03, x, y + .3); c.restore();
     S(INK, .02, .17, y - .15, .19, y - .23, .25, y - .25); B(.26, y - .25, .028, .028, INK); eye(.17, y - .01, .034); cheek(.12, y + .07);
   },
   frog({ sp, L, c, stride, B, P, S, cheek, asleep, happy }) {
@@ -96,15 +103,15 @@ const FLAT = {
     for (const x of [.03, .21]) { if (asleep || happy) { S(INK, .018, x - .03, -.15, x, -.18, x + .03, -.15); continue; } B(x, -.155, .052, .054, '#fff'); B(x + .01, -.15, .034, .038, INK); B(x + .02, -.165, .012, .012, '#fff'); }
     S('#2f7d3a', .018, .02, .01, .12, .075, .22, .01); cheek(-.03, -.01); cheek(.27, -.01); c.save(); c.translate(L * .115, -L * .19); P('#ffcf33', [-.07, .03], [-.08, -.08], [-.035, -.03], [0, -.09], [.035, -.03], [.08, -.08], [.07, .03]); c.restore();
   },
-  hedgehog({ sp, B, P, leg, eye, cheek }) {
-    leg(-.14); leg(.13); const pts = []; for (let i = 0; i <= 14; i++) { const a = 2.75 + i / 14 * 3.3, k = .25 + (i % 2 ? .07 : 0); pts.push([-.04 + Math.cos(a) * k * 1.1, .1 + Math.sin(a) * k]); } P(sp.coat, ...pts, [.16, .2], [-.26, .21]);
+  hedgehog({ sp, B, P, leg, eye, cheek, layer }) {
+    leg(-.14); leg(.13); layer(); const pts = []; for (let i = 0; i <= 14; i++) { const a = 2.75 + i / 14 * 3.3, k = .25 + (i % 2 ? .07 : 0); pts.push([-.04 + Math.cos(a) * k * 1.1, .1 + Math.sin(a) * k]); } P(sp.coat, ...pts, [.16, .2], [-.26, .21]);
     B(.0, .16, .23, .09, sp.face); B(.16, .11, .16, .145, sp.face); P(sp.face, [.2, .02], [.4, .12], [.2, .24]); B(.39, .125, .036, .032, INK); B(.08, -.0, .05, .05, sp.face); eye(.23, .075, .032); cheek(.19, .155);
   },
 };
 
 /** Stands upright with its feet at y = .36 L. `face` runs from -1 (left) to 1 (right). */
-export function drawBeast(c, sp, t, L, o) { puffy(c, L, p => beastShape(p, sp, t, L, o)); }
-function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = false } = {}) {
+export function drawBeast(c, sp, t, L, o) { puffy(c, L, (p, layer) => beastShape(p, sp, t, L, o, layer)); }
+function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = false } = {}, layer) {
   const stride = Math.sin(t * 11) * walk, hop = asleep ? 0 : Math.abs(Math.sin(t * 11)) * walk * .045 * L, breathe = 1 + Math.sin(t * (asleep ? 1.5 : 2.3)) * (asleep ? .03 : .012);
   const flip = Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face;
   const leg = (x, k = x < 0 ? 1 : -1) => { c.fillStyle = sp.leg ?? sp.shade; c.beginPath(); c.roundRect(L * x + stride * k * L * .06 - L * .058, L * .1, L * .116, L * .26 - Math.max(0, stride * k) * L * .035, L * .055); c.fill(); };
@@ -116,9 +123,9 @@ function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = f
   const fluff = (x, y, rx, ry, n, bump, col) => { c.fillStyle = col; blob(c, L * x, L * y, L * rx, L * ry); for (let i = 0; i < n; i++) { const a = i / n * TAU + .2; blob(c, L * (x + Math.cos(a) * rx * .86), L * (y + Math.sin(a) * ry * .84), L * bump, L * bump); } };
   const give = asleep ? 0 : (Math.abs(Math.sin(t * 11)) - .45) * walk * .11;
   c.save(); c.translate(0, L * .36); c.scale(flip * (1 - give * .7), 1 + give); c.translate(0, -L * .36 - hop);
-  if (sp.build) { FLAT[sp.build]({ c, sp, t, L, walk, stride, asleep, happy, eye, cheek, fluff, leg, B: (x, y, rx, ry, col, rot = 0) => { c.fillStyle = col; blob(c, L * x, L * y, L * rx, L * ry, rot); }, P: (col, ...pts) => { c.fillStyle = col; poly(c, pts.map(([x, y]) => [L * x, L * y])); }, S: (col, w, ...p) => { c.strokeStyle = col; c.lineWidth = L * w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(L * p[0], L * p[1]); if (p.length === 6) c.quadraticCurveTo(L * p[2], L * p[3], L * p[4], L * p[5]); else for (let i = 2; i < p.length; i += 2) c.lineTo(L * p[i], L * p[i + 1]); c.stroke(); } }); return c.restore(); }
+  if (sp.build) { FLAT[sp.build]({ c, sp, t, L, walk, stride, asleep, happy, eye, cheek, fluff, leg, layer, B: (x, y, rx, ry, col, rot = 0) => { c.fillStyle = col; blob(c, L * x, L * y, L * rx, L * ry, rot); }, P: (col, ...pts) => { c.fillStyle = col; poly(c, pts.map(([x, y]) => [L * x, L * y])); }, S: (col, w, ...p) => { c.strokeStyle = col; c.lineWidth = L * w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(L * p[0], L * p[1]); if (p.length === 6) c.quadraticCurveTo(L * p[2], L * p[3], L * p[4], L * p[5]); else for (let i = 2; i < p.length; i += 2) c.lineTo(L * p[i], L * p[i + 1]); c.stroke(); } }); return c.restore(); }
   if (sp.goose) {
-    c.strokeStyle = '#f08a35'; c.lineWidth = L * .05; c.lineCap = 'round'; for (const k of [-1, 1]) { const x = -.05 + k * .06 + stride * k * .09; c.beginPath(); c.moveTo(L * (-.05 + k * .05), L * .16); c.lineTo(L * x, L * .34); c.lineTo(L * (x + .07), L * .35); c.stroke(); }
+    c.strokeStyle = '#f08a35'; c.lineWidth = L * .05; c.lineCap = 'round'; for (const k of [-1, 1]) { const x = -.05 + k * .06 + stride * k * .09; c.beginPath(); c.moveTo(L * (-.05 + k * .05), L * .16); c.lineTo(L * x, L * .34); c.lineTo(L * (x + .07), L * .35); c.stroke(); } layer();
     c.fillStyle = sp.coat; blob(c, -L * .06, L * .05, L * .31, L * .2, -.08); poly(c, [[-L * .3, -L * .06], [-L * .47, -L * .1], [-L * .3, L * .12]]);
     c.strokeStyle = sp.coat; c.lineWidth = L * .135; c.beginPath(); c.moveTo(L * .15, L * .02); c.quadraticCurveTo(L * .29, -L * .12, L * .21, -L * .36); c.stroke(); c.fillStyle = sp.coat; blob(c, L * .23, -L * .39, L * .125, L * .115);
     c.fillStyle = '#f08a35'; c.beginPath(); c.moveTo(L * .33, -L * .44); c.quadraticCurveTo(L * .5, -L * .4, L * .49, -L * .355); c.quadraticCurveTo(L * .4, -L * .33, L * .32, -L * .345); c.fill();
@@ -126,13 +133,13 @@ function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = f
     c.fillStyle = '#4a86c5'; c.beginPath(); c.roundRect(L * .165, -L * .25, L * .135, L * .06, L * .025); c.fill(); eye(.265, -.415); cheek(.24, -.36); return c.restore();
   }
   if (sp.shell) {
-    c.fillStyle = sp.face; for (const [x, k] of [[-.2, 1], [.15, -1]]) { c.beginPath(); c.roundRect(L * (x - .07) + stride * k * L * .05, L * .14, L * .14, L * .22, L * .06); c.fill(); }
+    c.fillStyle = sp.face; for (const [x, k] of [[-.2, 1], [.15, -1]]) { c.beginPath(); c.roundRect(L * (x - .07) + stride * k * L * .05, L * .14, L * .14, L * .22, L * .06); c.fill(); } layer();
     c.strokeStyle = sp.face; c.lineCap = 'round'; c.lineWidth = L * .15; c.beginPath(); c.moveTo(L * .2, L * .16); c.lineTo(L * .36, L * .02); c.stroke(); blob(c, L * .38, -L * .02, L * .145, L * .135);
     c.fillStyle = sp.shade; c.beginPath(); c.ellipse(-L * .04, L * .15, L * .36, L * .36, 0, Math.PI, TAU); c.quadraticCurveTo(L * .3, L * .22, -L * .04, L * .22); c.quadraticCurveTo(-L * .38, L * .22, -L * .4, L * .15); c.fill();
     c.fillStyle = sp.coat; for (const [x, y, r] of [[-.04, -.07, .1], [-.21, .06, .07], [.13, .06, .07]]) blob(c, L * x, L * y, L * r, L * r * .8); eye(.42, -.04); cheek(.38, .035); return c.restore();
   }
   const sheep = sp.id === 'cloud', goat = sp.horns, low = asleep ? .12 : 0, dark = goat || sheep;
-  if (!asleep) { leg(-.17); leg(.13); }
+  if (!asleep) { leg(-.17); leg(.13); layer(); }
   c.save(); c.translate(0, L * low); c.scale(1, breathe); if (goat) { c.fillStyle = sp.coat; blob(c, -L * .33, -L * .02, L * .06, L * .05, .6); blob(c, -L * .02, L * .05, L * .3, L * .19); } else fluff(-.03, asleep ? .045 : -.005, sheep ? .32 : .29, sheep ? .19 : .16, 9, .1, sp.coat);
   if (asleep) { c.fillStyle = sp.shade; blob(c, -L * .17, L * .22, L * .075, L * .04); blob(c, L * .09, L * .23, L * .075, L * .04); }
   if (sp.id === 'mayor') { c.fillStyle = '#e0485a'; c.beginPath(); c.roundRect(-L * .17, -L * .2, L * .24, L * .27, L * .04); c.fill(); }
@@ -148,13 +155,14 @@ function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = f
   c.restore(); c.restore();
 }
 /** A border collie, drawn the same way as the herd. */
-export function drawDog(c, t, L, run, face = 1) { puffy(c, L, p => dogShape(p, t, L, run, face)); }
-function dogShape(c, t, L, run, face) {
+export function drawDog(c, t, L, run, face = 1) { puffy(c, L, (p, layer) => dogShape(p, t, L, run, face, layer)); }
+function dogShape(c, t, L, run, face, layer) {
   const s = Math.sin(t * 15) * run, hop = Math.abs(s) * L * .06, dark = '#30343f', flip = Math.abs(face) < .16 ? .16 * (Math.sign(face) || 1) : face;
   c.save(); c.scale(flip, 1); c.translate(0, -hop);
   const leg = (x, k, col) => { c.save(); c.translate(L * x, L * .1); c.rotate(-s * k * .7); c.fillStyle = col; c.beginPath(); c.roundRect(-L * .045, 0, L * .09, L * .26, L * .045); c.fill(); c.restore(); };
+  leg(-.16, 1, dark); leg(.19, -1, '#fff'); layer();
   c.save(); c.translate(-L * .3, -L * .02); c.rotate(-.5 + Math.sin(t * 10) * .28); c.fillStyle = dark; blob(c, -L * .15, 0, L * .18, L * .068); c.fillStyle = '#fff'; blob(c, -L * .27, 0, L * .065, L * .048); c.restore();
-  c.fillStyle = dark; blob(c, -L * .06, L * .03, L * .31, L * .16, -.05); c.fillStyle = '#fff'; blob(c, L * .15, L * .055, L * .12, L * .145); leg(-.16, 1, dark); leg(.19, -1, '#fff');
+  c.fillStyle = dark; blob(c, -L * .06, L * .03, L * .31, L * .16, -.05); c.fillStyle = '#fff'; blob(c, L * .15, L * .055, L * .12, L * .145);
   c.strokeStyle = '#fff'; c.lineCap = 'butt'; c.lineWidth = L * .2; c.beginPath(); c.moveTo(L * .14, L * .04); c.lineTo(L * .235, -L * .13); c.stroke();
   c.save(); c.translate(L * .183, -L * .028); c.rotate(.5); c.fillStyle = '#ff4d4f'; c.beginPath(); c.roundRect(-L * .118, -L * .026, L * .236, L * .052, L * .026); c.fill(); c.fillStyle = '#ffd034'; blob(c, L * .085, L * .042, L * .03, L * .03); c.restore();
   c.save(); c.translate(L * .25, -L * .17 + s * L * .015); c.fillStyle = '#1f222a'; blob(c, -L * .11, -L * .1, L * .055, L * .1, -.5); c.fillStyle = dark; blob(c, 0, 0, L * .175, L * .165); c.fillStyle = '#fff'; blob(c, L * .06, -L * .075, L * .034, L * .1, .1); blob(c, L * .11, L * .05, L * .12, L * .085);
