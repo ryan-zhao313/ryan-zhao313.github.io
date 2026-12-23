@@ -36,10 +36,10 @@ export function drawFish(c, sp, t, L, { flat, effort = 1 } = {}) {
   puffy(c, L * 1.05, p => paint(p, sp, t, L, effort));
 }
 function paint(c, sp, t, L, effort) {
-  const sway = t * (4 + 70 / (L + 14)) * sp.pace, u = v => v * L, face = (x, y, r = sp.eye * .76) => {
-    c.fillStyle = '#ff7f9d'; c.globalAlpha = .5; c.globalCompositeOperation = 'source-atop'; for (const k of [-1, 1]) blob(c, u(x + r * .3), k * u(y + r * 1.55), u(r * .62), u(r * .42)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-    for (const k of [-1, 1]) { c.fillStyle = '#fff'; blob(c, u(x), k * u(y), u(r * 1.22), u(r * 1.22)); c.fillStyle = INK; blob(c, u(x + r * .14), k * u(y), u(r), u(r)); c.fillStyle = '#fff'; blob(c, u(x + r * .5), k * u(y) - u(r * .3), u(r * .36), u(r * .36)); }
-    c.strokeStyle = INK; c.lineCap = 'round'; c.lineWidth = u(r * .36); c.beginPath(); c.arc(u(x + r * .95), 0, u(r * .62), -1.05, 1.05); c.stroke();
+  const sway = t * (4 + 70 / (L + 14)) * sp.pace, u = v => v * L, face = (x, y, r = sp.eye * .68) => {
+    c.fillStyle = '#ff7f9d'; c.globalAlpha = .38; c.globalCompositeOperation = 'source-atop'; for (const k of [-1, 1]) blob(c, u(x + r * .3), k * u(y + r * 1.55), u(r * .62), u(r * .42)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    for (const k of [-1, 1]) { c.fillStyle = INK; blob(c, u(x), k * u(y), u(r), u(r)); c.fillStyle = '#fff'; blob(c, u(x + r * .32), k * u(y) - u(r * .32), u(r * .3), u(r * .3)); }
+    c.strokeStyle = INK; c.lineCap = 'round'; c.lineWidth = u(r * .34); c.beginPath(); c.arc(u(x + r * .7), 0, u(r * .75), -.95, .95); c.stroke();
   };
   if (sp.shape === 'octopus') {
     c.strokeStyle = sp.back; c.lineCap = 'round'; c.lineWidth = u(.1);

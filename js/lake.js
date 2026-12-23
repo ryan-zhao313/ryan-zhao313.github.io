@@ -1,10 +1,10 @@
 import { stage, Tap, clamp, lerp, angleTo, smooth, TAU, sound, book, calm } from './core.js';
-import { FISH, THINGS, ANGLER, drawFish, drawBeast, drawItem, cm } from './creatures.js';
+import { FISH, THINGS, ANGLER, starDot, drawFish, drawBeast, drawItem, cm } from './creatures.js';
 import { puffy } from './puffy.js';
 import { showCard, hideCard } from './card.js';
 
 const boat = { x: 0, y: 0 }, float = { x: 0, y: 0, still: 0, bob: 0, t: 0, from: null };
-let fish = [], pads = [], mode = 'idle', guest = null, pulled = 0, bite = 0, caught = null, junkIn = 3, met = 0, reach = 0, spot = null, shown = 0, side = 1, face = 1, last = null, yaw = -Math.PI / 2, tug = 0;
+let fish = [], pads = [], mode = 'idle', guest = null, pulled = 0, bite = 0, caught = null, junkIn = 3, met = 0, reach = 0, spot = null, shown = 0, side = 1, face = 1, last = null, yaw = -Math.PI / 2, tug = 0, dive = 0, bits = [];
 
 const inLake = (w, x, y) => w.landAt(x, y) < -.09 && Math.hypot((x - boat.x) / 125, (y - boat.y + 14) / 80) > 1;
 function pickSpecies(w) {
@@ -16,7 +16,13 @@ function newFish(w) {
   const sp = pickSpecies(w), size = lerp(...sp.size, Math.random() ** 1.6), at = w.spot(-1, -.25, (x, y) => Math.hypot(x - boat.x, y - boat.y) > 190 && fish.every(o => Math.hypot(o.x - x, o.y - y) > 60 + o.L * .5));
   return { sp, size, L: clamp(28 + size * 1.02, 34, w.tall ? 165 : 230), seed: Math.floor(Math.random() * 1e6), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, wary: 0, t: Math.random() * 20, fade: 0 };
 }
-const drop = () => { if (guest?.sp) { guest.wary = 4; guest.v = 90; } guest = null; pulled = 0; mode = 'wait'; float.still = 0; };
+const nose = g => g.sp ? { x: g.x + Math.cos(g.a) * g.L * .47, y: g.y + Math.sin(g.a) * g.L * .47 } : g;
+/** Throws up water, bubbles or stars. */
+function burst(x, y, n, kind, power = 1) {
+  if (calm) return;
+  for (let i = 0; i < n && bits.length < 160; i++) { const a = Math.random() * TAU, v = (.35 + Math.random() * .65) * power; bits.push({ x: x + Math.cos(a) * 9, y: y + Math.sin(a) * 6, kind, t: 0, spin: Math.random() * 6, vx: Math.cos(a) * v * (kind === 'bubble' ? 26 : 120), vy: kind === 'bubble' ? -18 - v * 26 : Math.sin(a) * v * 60 - v * (kind === 'star' ? 190 : 230), life: kind === 'bubble' ? .7 + Math.random() * .5 : kind === 'star' ? .9 : .6, r: kind === 'star' ? 7 + Math.random() * 5 : 2.4 + Math.random() * 3.4, col: kind === 'star' ? ['#ffe27a', '#fff', '#ff9cc0'][i % 3] : '#e8f9ff' }); }
+}
+const drop = () => { if (guest?.sp) { guest.wary = 4; guest.v = 90; } guest = null; pulled = 0; mode = 'wait'; float.still = 0; dive = 0; };
 /** Where the line would land after holding this long: out from the boat towards the pointer, stopping there or at the shore. */
 function aim(w) {
   const P = w.pointer, dx = P.x - boat.x, dy = P.y - boat.y + 14, l = Math.hypot(dx, dy) || 1; let best = null;
@@ -47,8 +53,9 @@ const scene = {
   },
   resized(w, kx, ky) { for (const o of [...fish, ...pads]) { o.x *= kx; o.y *= ky; } if (mode !== 'show') { drop(); mode = 'idle'; } },
   press(w) {
-    if (mode === 'bite') { mode = 'reel'; pulled = 0; sound.plop(1.3); sound.pick(4, .1); w.splash(float.x, float.y, 34); w.hint('Keep holding.'); return; }
+    if (mode === 'bite') { mode = 'reel'; pulled = 0; guest.hx = undefined; burst(float.x, float.y, 18, 'drop', 1.25); burst(float.x, float.y, 7, 'star', .9); w.splash(float.x, float.y, 58); sound.plop(1.3); sound.pick(4, .1); w.splash(float.x, float.y, 34); w.hint('Keep holding.'); return; }
     if (mode === 'show') { if (w.t - shown > .7) next(w); return; }
+    if (mode === 'wait' && guest?.near) { guest.near = false; guest.a += 2.4; burst(float.x, float.y, 6, 'drop', .7); drop(); w.hint('Too soon! Wait for the !'); return; }
     if (mode === 'idle' || mode === 'wait') { if (guest?.sp) guest.wary = 1; guest = null; mode = 'aim'; reach = 90; spot = null; w.hint('Further, further... let go to drop it.'); }
   },
   release(w) {
@@ -59,41 +66,50 @@ const scene = {
   update(w, dt) {
     const P = w.pointer; float.bob = Math.max(0, float.bob - dt * 3);
     if (mode === 'aim') { const was = reach; reach = Math.min(reach + dt * 430, Math.hypot(w.W, w.H)); spot = aim(w); if (Math.floor(was / 70) < Math.floor(reach / 70) && reach < 900) sound.pick(Math.floor(reach / 110), .04); }
-    if (mode === 'fly') { float.t = Math.min(1, float.t + dt / .42); float.x = lerp(float.from.x, spot.x, float.t); float.y = lerp(float.from.y, spot.y, float.t); if (float.t === 1) { mode = 'wait'; float.still = 0; w.splash(float.x, float.y, 30); sound.plop(); w.hint('Now wait for a bite.'); } }
+    if (mode === 'fly') { float.t = Math.min(1, float.t + dt / .42); float.x = lerp(float.from.x, spot.x, float.t); float.y = lerp(float.from.y, spot.y, float.t); if (float.t === 1) { mode = 'wait'; float.still = 0; w.splash(float.x, float.y, 30); burst(float.x, float.y, 9, 'drop', .8); sound.plop(); for (const f of fish) if (Math.hypot(f.x - float.x, f.y - float.y) < 340) f.gaze = 1.3; w.hint('Now wait. Little nibbles don\'t count.'); } }
     if (mode === 'wait') {
       float.still += dt;
       if (!guest && float.still > .35) {
         if (junkIn <= 0 && float.still > 1) { guest = { junk: THINGS[Math.floor(Math.random() * THINGS.length)], x: float.x, y: float.y, size: 20, L: 60 }; junkIn = 3 + Math.floor(Math.random() * 4); }
         else guest = fish.filter(f => f.wary <= 0 && Math.hypot(f.x - float.x, f.y - float.y) < (float.still > 2.5 ? 1e4 : 300)).sort((a, b) => Math.hypot(a.x - float.x, a.y - float.y) - Math.hypot(b.x - float.x, b.y - float.y))[0] ?? null;
       }
-      if (guest && float.still > .3 && Math.hypot(guest.x - float.x, guest.y - float.y) < (guest.sp ? guest.L * .5 + 9 : 9)) { mode = 'bite'; bite = 6; float.bob = 1; sound.plop(1.1); sound.pick(5, .11, .06); sound.pick(7, .11, .16); w.splash(float.x, float.y, 28); w.hint(P.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.'); }
-    } else if (mode === 'bite') { bite -= dt; if (bite < 0) { drop(); w.hint('It wandered off. Hold when you see the !'); } }
+      if (guest && !guest.near && float.still > .3 && (!guest.sp || Math.hypot(guest.x - float.x, guest.y - float.y) < guest.L * .5 + 11 && Math.abs(angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x))) < .35)) { guest.near = true; guest.nibbles = Math.random() < .25 ? 0 : Math.random() < .65 ? 1 : 2; guest.next = .25; }
+      if (guest?.near && (guest.next -= dt) < 0 && guest.nibbles-- > 0) { guest.next = .55 + Math.random() * .5; float.bob = 1; w.splash(float.x, float.y, 17); burst(float.x, float.y, 3, 'bubble'); sound.tick(); }
+      else if (guest?.near && guest.next < 0) { guest.near = false; mode = 'bite'; bite = 2.6; burst(float.x, float.y, 12, 'drop'); burst(float.x, float.y, 7, 'bubble'); sound.plop(1.1); sound.pick(5, .11, .06); sound.pick(7, .11, .16); w.splash(float.x, float.y, 28); w.hint(P.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.'); }
+    } else if (mode === 'bite') { const was = bite; bite -= dt; dive = Math.min(1, dive + dt * 5); if (Math.floor(was * 3.4) > Math.floor(bite * 3.4)) { w.splash(float.x, float.y, 26); burst(float.x, float.y, 2, 'bubble'); }
+      if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x)) * Math.min(1, dt * 10); const back = guest.L * .47 + 3 + Math.sin(w.t * 16) * 4, k = Math.min(1, dt * 12); guest.x = lerp(guest.x, float.x - Math.cos(guest.a) * back, k); guest.y = lerp(guest.y, float.y - Math.sin(guest.a) * back, k); guest.v = 90; }
+      if (bite < 0) { drop(); w.hint('It wandered off. Hold when you see the !'); } }
     else if (mode === 'reel') {
       const before = pulled; pulled = P.down ? pulled + dt / clamp(.9 + guest.size / 80, 1, 2.6) : Math.max(0, pulled - dt * .1); tug = lerp(tug, P.down ? 1 : 0, dt * 8);
-      if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.pick(Math.floor(pulled * 8), .055); w.splash(guest.x, guest.y, 22); }
+      if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.pick(Math.floor(pulled * 8), .055); const n = nose(guest); w.splash(n.x, n.y, 24); burst(n.x, n.y, 3, 'drop', .8); burst(guest.x, guest.y, 1, 'bubble'); }
       if (guest.hx === undefined) { guest.hx = guest.x; guest.hy = guest.y; const a = Math.atan2(guest.y - boat.y + 14, guest.x - boat.x); guest.tx = boat.x + Math.cos(a) * (135 + guest.L * .3); guest.ty = boat.y - 14 + Math.sin(a) * ((a < 0 ? 140 : 88) + guest.L * .3); }
       const k = smooth(0, 1, pulled) * .9, wig = Math.sin(w.t * 9) * 12 * (1 - pulled); guest.x = lerp(guest.hx, guest.tx, k) + wig; guest.y = lerp(guest.hy, guest.ty, k);
-      if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(guest.hy - boat.y, guest.hx - boat.x) + Math.PI + Math.sin(w.t * 9) * .3) * Math.min(1, dt * 9); guest.v = 120; } float.x = guest.x; float.y = guest.y;
+      if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(guest.hy - boat.y, guest.hx - boat.x) + Math.PI + Math.sin(w.t * 9) * .3) * Math.min(1, dt * 9); guest.v = 120; } const n = nose(guest); float.x = n.x; float.y = n.y;
       if (!P.down && pulled > .02) w.hint('Hold to keep pulling. It won\'t get away.');
-      if (pulled >= 1) {
-        const g = guest, item = g.sp ?? g.junk; guest = null; mode = 'show'; pulled = 0; delete g.hx; w.splash(g.x, g.y, 50); sound.plop(1.7); sound.chime(); if (g.sp) { fish.splice(fish.indexOf(g), 1); junkIn--; }
+      if (pulled >= 1) { mode = 'land'; guest.up = 0; guest.hx = guest.x; guest.hy = guest.y; w.splash(guest.x, guest.y, 70); burst(guest.x, guest.y, 26, 'drop', 1.5); sound.plop(1.7); }
+    } else if (mode === 'land') {
+      const g = guest; g.up = Math.min(1, g.up + dt / .55); g.x = lerp(g.hx, boat.x, g.up); g.y = lerp(g.hy, boat.y - 60, g.up) - Math.sin(g.up * Math.PI) * 120; if (g.sp) g.a += dt * 9 * (g.hx < boat.x ? 1 : -1); const n = nose(g); float.x = n.x; float.y = n.y; if (Math.random() < dt * 40) burst(g.x, g.y, 1, 'drop', .5);
+      if (g.up === 1) {
+        const item = g.sp ?? g.junk; guest = null; mode = 'show'; pulled = 0; burst(boat.x, boat.y - 70, 16, 'star', 1.5); sound.chime(); if (g.sp) { fish.splice(fish.indexOf(g), 1); junkIn--; }
         caught = g; last = item; shown = w.t; const fresh = book.add(item.id, g.sp ? Math.round(g.size) : 0); showCard(item, { fresh, size: g.sp && cm(g.size), seed: g.seed, action: 'Keep fishing', done: () => next(w) }); w.hint('');
       }
     }
+    if (mode !== 'bite') dive = Math.max(0, dive - dt * 6);
+    for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += (b.kind === 'bubble' ? 0 : b.kind === 'star' ? 300 : 620) * dt; } bits = bits.filter(b => b.t < b.life);
     if (mode !== 'reel') tug = lerp(tug, 0, dt * 8);
     const look = mode === 'idle' || mode === 'aim' ? P.seen ? P : { x: boat.x + 80, y: boat.y - 160 } : mode === 'show' ? { x: boat.x + side * 80, y: boat.y - 160 } : float;
     yaw += angleTo(yaw, Math.atan2(look.y - boat.y, look.x - boat.x)) * Math.min(1, dt * 9); if (Math.abs(look.x - boat.x) > 14) side = Math.sign(look.x - boat.x); face = lerp(face, side, Math.min(1, dt * 12));
 
     for (const f of fish) {
-      f.t += dt; f.wary -= dt; f.fade = Math.min(1, f.fade + dt * .7); if (f === guest && (mode === 'bite' || mode === 'reel')) continue;
+      f.t += dt; f.wary -= dt; f.fade = Math.min(1, f.fade + dt * .7); if (f === guest && mode !== 'wait') continue;
       let want = f.a, speed = 24 * f.sp.pace + 8;
-      if (f === guest) { const dx = float.x - f.x, dy = float.y - f.y, d = Math.hypot(dx, dy) - f.L * .5; want = Math.atan2(dy, dx); speed = clamp(d * 2, 25, 170); }
+      if (f === guest) { const dx = float.x - f.x, dy = float.y - f.y, d = Math.hypot(dx, dy) - f.L * .5; want = Math.atan2(dy, dx); speed = d < 7 ? 0 : clamp(d * 2, 25, 170) * clamp(Math.cos(angleTo(f.a, want)), .12, 1); }
       else {
-        f.turn = (f.turn + (Math.random() - .5) * dt * 3) * (1 - dt * .9); want = f.a + f.turn; if (f.sp.jerk) speed *= Math.sin(f.t * 5) > .3 ? 2.4 : .3;
+        f.turn = (f.turn + (Math.random() - .5) * dt * 3) * (1 - dt * .9); want = f.a + f.turn; if (f.gaze > 0) { f.gaze -= dt; f.turn = 0; want = Math.atan2(float.y - f.y, float.x - f.x); speed *= .35; } if (f.sp.jerk) speed *= Math.sin(f.t * 5) > .3 ? 2.4 : .3;
         const ax = f.x + Math.cos(f.a) * (60 + f.L * .5), ay = f.y + Math.sin(f.a) * (60 + f.L * .5);
         if (w.landAt(ax, ay) > -.14 || ax < 0 || ay < 0 || ax > w.W || ay > w.H) want = Math.atan2(w.H * .5 - f.y, w.W / 2 - f.x); else if (Math.hypot((ax - boat.x) / 150, (ay - boat.y) / 110) < 1) want = Math.atan2(f.y - boat.y, f.x - boat.x);
       }
-      f.a += clamp(angleTo(f.a, want), -1, 1) * dt * (f === guest ? 6 : 2.2); f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
+      f.a += clamp(angleTo(f.a, want), -1, 1) * dt * (f === guest ? 6 : f.gaze > 0 ? 4 : 2.2); f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
       if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { f.x += dx / d * 40 * dt; f.y += dy / d * 40 * dt; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.8; } }
       if (f !== guest) for (const o of fish) if (o !== f) { const dx = f.x - o.x, dy = f.y - o.y, d = Math.hypot(dx, dy) || 1, room = (f.L + o.L) * .5 + 8; if (d < room) { const k = Math.min(1, (room - d) / 30) * 46 * dt; f.x += dx / d * k; f.y += dy / d * k; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.4; } }
       const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt; if (w.landAt(nx, ny) < -.05 - f.L / 1100 || f === guest) { f.x = clamp(nx, 4, w.W - 4); f.y = clamp(ny, 4, w.H - 4); } else { const [gx, gy] = w.uphill(f.x, f.y); f.x -= gx * 30 * dt; f.y -= gy * 30 * dt; }
@@ -103,6 +119,7 @@ const scene = {
   draw(w) {
     const c = w.ctx, pal = w.pal;
     for (const f of fish) {
+      if (f === guest && mode === 'land') continue;
       const deep = smooth(-.15, -.8, w.landAt(f.x, f.y)), near = f === guest ? .3 : 0, effort = .6 + f.v / 110;
       c.save(); c.globalAlpha = f.fade * .2; c.translate(f.x + 2, f.y + 5 + f.L * .035); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { flat: '#10206e', effort, seed: f.seed }); c.restore();
       c.save(); c.globalAlpha = f.fade * clamp(1 - deep * .16 + near); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { effort, seed: f.seed }); c.restore();
@@ -115,17 +132,25 @@ const scene = {
     const back = mode === 'aim' ? Math.min(1, reach / 420) : 0;
     const ux = Math.cos(yaw), uy = Math.sin(yaw), hand = { x: boat.x + face * 20, y: boat.y - 34 }, T = { x: boat.x + ux * (58 - back * 80) + face * 34, y: boat.y - 112 + uy * 22 * (1 - back) + tug * 16 };
     drawBoat(w, back, () => { c.strokeStyle = '#8a4f36'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(hand.x - boat.x, hand.y - boat.y); c.quadraticCurveTo((hand.x + T.x) / 2 - boat.x, (hand.y + T.y) / 2 - 7 - boat.y, T.x - boat.x, T.y - boat.y); c.stroke(); });
+    if (mode === 'land') { c.save(); c.translate(guest.x, guest.y); if (guest.sp) { c.rotate(guest.a); drawFish(c, guest.sp, guest.t, guest.L, { effort: 1.6 }); } else drawItem(c, guest.junk, w.t, 62); c.restore(); }
     if (mode === 'aim' && spot) {
       const sx = boat.x + face * 40, sy = boat.y - 70; c.fillStyle = '#fff'; for (let i = 1; i < 12; i++) { const k = i / 12, lift = Math.sin(k * Math.PI) * 46; c.globalAlpha = .35 + k * .6; c.beginPath(); c.arc(lerp(sx, spot.x, k), lerp(sy, spot.y, k) - lift, 3.6, 0, TAU); c.fill(); } c.globalAlpha = 1;
       const r = 20 + Math.sin(w.t * 9) * 2; c.lineWidth = 5; c.strokeStyle = '#fff'; c.beginPath(); c.ellipse(spot.x, spot.y, r, r * .74, 0, 0, TAU); c.stroke(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.ellipse(spot.x, spot.y, 7, 5.4, 0, 0, TAU); c.fill();
     }
     if (mode === 'idle' || mode === 'aim' || mode === 'show') { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(T.x, T.y); c.lineTo(T.x, T.y + 24); c.stroke(); bobber(c, T.x, T.y + 32, .8); }
     else {
-      const up = mode === 'fly' ? Math.sin(float.t * Math.PI) * 80 : 0, y = float.y + float.bob * 5 - up; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(T.x, T.y); c.quadraticCurveTo((T.x + float.x) / 2, (T.y + y) / 2 + (1 - tug) * 34 - up, float.x, y - 6); c.stroke();
+      const up = mode === 'fly' ? Math.sin(float.t * Math.PI) * 80 : 0, deep = dive * (.82 + Math.sin(w.t * 13) * .18), y = float.y + float.bob * 7 + deep * 20 - up; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(T.x, T.y); c.quadraticCurveTo((T.x + float.x) / 2, (T.y + y) / 2 + (1 - tug) * 34 - up, float.x, y - 6); c.stroke();
       if (mode === 'reel') ring(c, guest.x, guest.y, guest.L * .5 + 22, pulled);
-      else { c.fillStyle = pal.shade; c.beginPath(); c.ellipse(float.x + 3, float.y + 7, 11, 6, 0, 0, TAU); c.fill(); bobber(c, float.x, y); }
-      if (mode === 'bite') { const age = 6 - bite, k = calm ? 1 : 1 + Math.exp(-age * 5) * Math.cos(age * 17) * .7 + Math.sin(w.t * 7) * .04; c.save(); c.translate(float.x, float.y - 26); c.scale(2 - k, k); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, 8); c.lineTo(9, -8); c.fill(); c.beginPath(); c.roundRect(-24, -56, 48, 50, 18); c.fill(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.roundRect(-5, -48, 10, 22, 5); c.fill(); c.beginPath(); c.arc(0, -17, 5, 0, TAU); c.fill(); c.restore(); }
+      else if (mode !== 'land') {
+        if (deep) { c.fillStyle = 'rgba(16,32,110,.35)'; c.beginPath(); c.ellipse(float.x, float.y + 6, 22 * deep, 14 * deep, 0, 0, TAU); c.fill(); } else { c.fillStyle = pal.shade; c.beginPath(); c.ellipse(float.x + 3, float.y + 7, 11, 6, 0, 0, TAU); c.fill(); }
+        c.globalAlpha = 1 - deep * .6; bobber(c, float.x, y, 1 - deep * .3); c.globalAlpha = 1;
+      }
+      if (mode === 'bite') { const age = 2.6 - bite, k = calm ? 1 : 1 + Math.exp(-age * 5) * Math.cos(age * 17) * .7 + Math.sin(w.t * 7) * .04; c.save(); c.translate(float.x, float.y - 26); c.scale(2 - k, k); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, 8); c.lineTo(9, -8); c.fill(); c.beginPath(); c.roundRect(-24, -56, 48, 50, 18); c.fill(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.roundRect(-5, -48, 10, 22, 5); c.fill(); c.beginPath(); c.arc(0, -17, 5, 0, TAU); c.fill(); c.restore(); }
     }
+    for (const b of bits) {
+      const k = 1 - b.t / b.life; c.globalAlpha = Math.min(1, k * 1.8);
+      if (b.kind === 'star') starDot(c, b.x, b.y, b.r * (.5 + k * .5), b.spin + b.t * 5, b.col); else { c.beginPath(); c.arc(b.x, b.y, b.r * (b.kind === 'bubble' ? 1.3 - k * .4 : .4 + k * .6), 0, TAU); if (b.kind === 'bubble') { c.lineWidth = 1.8; c.strokeStyle = b.col; c.stroke(); } else { c.fillStyle = b.col; c.fill(); } }
+    } c.globalAlpha = 1;
   },
   glow(w) {
     if (w.day.time !== 'night') return; const c = w.ctx, x = boat.x + 76, y = boat.y - 46, g = c.createRadialGradient(x, y, 4, x, y, 230); g.addColorStop(0, 'rgba(255,214,120,.42)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 230, 0, TAU); c.fill(); c.fillStyle = '#fff0b0'; c.beginPath(); c.arc(x, y, 7, 0, TAU); c.fill();
@@ -148,4 +173,4 @@ function drawBoat(w, back, rod) {
   c.restore();
 }
 stage('lake', scene);
-window.game.debug = () => ({ mode, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, wary: f.wary })), caught: (caught?.sp ?? caught?.junk)?.id });
+window.game.debug = () => ({ mode, near: !!guest?.near, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, wary: f.wary })), caught: (caught?.sp ?? caught?.junk)?.id });

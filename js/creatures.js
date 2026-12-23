@@ -51,7 +51,7 @@ export const HERD = [
   H('mayor', 'The Mayor', 'Will not be rushed by a dog.', { coat: '#a9672f', shade: '#7e471c', face: '#dba673', len: 72, neck: .32, speed: .9, nerve: 165 }),
   H('gerald', 'Gerald', 'A goose. Applied for the position and was accepted.', { coat: '#fff', shade: '#d3dde2', face: '#fff', len: 40, goose: 1, speed: 1.45, flock: .2, nerve: 185 }),
   H('nope', 'Nope', 'A goat. Goes left when you mean right.', { coat: '#c9ccc6', shade: '#94998f', face: '#5a5a56', len: 50, horns: 1, wool: .35, contrary: 1, flock: .3, speed: 1.2 }),
-  H('cloud', 'Lost Cloud', 'A sheep, on closer inspection.', { coat: '#f7fafb', shade: '#cfd9de', face: '#32343c', len: 50, neck: .06, wool: 1.5 }),
+  H('cloud', 'Lost Cloud', 'A sheep, on closer inspection.', { coat: '#f7fafb', shade: '#cfd9de', face: '#32343c', leg: '#4a4d59', len: 50, neck: .06, wool: 1.5 }),
   H('nap', 'Nap', 'Asleep. Try a bark.', { coat: '#b9a3c4', shade: '#927a9f', face: '#dccfe2', sleepy: 1, speed: .9 }),
   H('sprint', 'Sprint', 'A tortoise. The name was somebody\'s idea of a joke.', { coat: '#7c8f4a', shade: '#55672c', face: '#b3b87a', len: 46, shell: 1, speed: .7, nerve: 155, flock: .6 }),
   H('yuzu', 'Bath Time', 'Balances an orange. Will not discuss how.', { build: 'capybara', coat: '#c08a5c', shade: '#9c693f', face: '#8d5b38', len: 60, speed: .85, nerve: 155, voice: .6 }),
@@ -82,8 +82,8 @@ const FLAT = {
     leg(-.18); leg(.14); S(sp.shade, .035, -.32, .02, -.4, .1, -.38, .2); B(-.04, .055, .32, .21, sp.coat); S('#ffeccb', .05, .15, -.17, .06, -.19, .05, -.3); S('#ffeccb', .05, .34, -.17, .43, -.19, .44, -.3);
     B(.25, -.05, .165, .165, sp.coat); B(.28, .05, .11, .075, sp.face); B(.255, .035, .013, .017, '#8a4a3a'); B(.315, .035, .013, .017, '#8a4a3a'); cheek(.16, .03); for (const [x, a] of [[.16, .2], [.25, 0], [.34, -.2]]) B(x, -.1, .065, .1, '#f7a562', a);
   },
-  penguin({ sp, stride, B, P, eye, cheek }) {
-    B(-.03 + stride * .06, .34, .08, .03, '#ff9a3c'); B(.1 - stride * .06, .34, .08, .03, '#ff9a3c'); B(.02, .03, .22, .31, sp.coat); B(.08, .1, .15, .2, '#fff'); B(.1, -.13, .125, .105, '#fff'); B(-.13, .08, .05, .14, sp.shade, .2 + Math.abs(stride) * .4);
+  penguin({ sp, stride, B, P, S, eye, cheek }) {
+    for (const [x, k] of [[-.05, 1], [.1, -1]]) { S('#ff9a3c', .05, x + stride * k * .03, .24, x + stride * k * .06, .325); B(x + .025 + stride * k * .06, .34, .075, .032, '#ff9a3c'); } B(.02, .0, .22, .28, sp.coat); B(.08, .07, .15, .18, '#fff'); B(.1, -.13, .125, .105, '#fff'); B(-.13, .08, .05, .14, sp.shade, .2 + Math.abs(stride) * .4);
     P('#ff9a3c', [.17, -.16], [.27, -.12], [.17, -.08]); eye(.1, -.15, .03); cheek(.07, -.08); P('#ff4d6d', [.09, .01], [.01, -.035], [.01, .055]); P('#ff4d6d', [.09, .01], [.17, -.035], [.17, .055]);
   },
   bee({ c, sp, t, L, walk, B, S, eye, cheek }) {
@@ -92,13 +92,13 @@ const FLAT = {
     S(INK, .02, .17, y - .15, .19, y - .23, .25, y - .25); B(.26, y - .25, .028, .028, INK); eye(.17, y - .01, .034); cheek(.12, y + .07);
   },
   frog({ sp, L, c, stride, B, P, S, cheek, asleep, happy }) {
-    B(-.13, .24, .15, .11, sp.shade); B(-.01, .13, .24, .22, sp.coat); B(.08, .18, .13, .14, sp.face); B(.13 + stride * .05, .325, .085, .035, sp.coat); B(.02, -.15, .08, .08, sp.coat); B(.2, -.15, .08, .08, sp.coat); B(.1, -.03, .22, .15, sp.coat);
+    B(-.15, .2, .13, .11, sp.shade); B(-.16 - stride * .04, .335, .12, .035, sp.shade); B(-.01, .09, .23, .2, sp.coat); B(.08, .12, .13, .13, sp.face); for (const [x, k] of [[-.03, -1], [.17, 1]]) { S(sp.shade, .06, x, .2, x + .01 + stride * k * .04, .32); B(x + .035 + stride * k * .04, .335, .065, .03, sp.shade); } B(.02, -.15, .08, .08, sp.coat); B(.2, -.15, .08, .08, sp.coat); B(.1, -.03, .22, .15, sp.coat);
     for (const x of [.03, .21]) { if (asleep || happy) { S(INK, .018, x - .03, -.15, x, -.18, x + .03, -.15); continue; } B(x, -.155, .052, .054, '#fff'); B(x + .01, -.15, .034, .038, INK); B(x + .02, -.165, .012, .012, '#fff'); }
     S('#2f7d3a', .018, .02, .01, .12, .075, .22, .01); cheek(-.03, -.01); cheek(.27, -.01); c.save(); c.translate(L * .115, -L * .19); P('#ffcf33', [-.07, .03], [-.08, -.08], [-.035, -.03], [0, -.09], [.035, -.03], [.08, -.08], [.07, .03]); c.restore();
   },
   hedgehog({ sp, B, P, leg, eye, cheek }) {
-    leg(-.12); leg(.12); const pts = []; for (let i = 0; i <= 14; i++) { const a = 2.75 + i / 14 * 3.3, k = .25 + (i % 2 ? .07 : 0); pts.push([-.04 + Math.cos(a) * k * 1.1, .13 + Math.sin(a) * k]); } P(sp.coat, ...pts, [.16, .24], [-.26, .25]);
-    B(.0, .2, .23, .09, sp.face); B(.16, .11, .16, .145, sp.face); P(sp.face, [.2, .02], [.4, .12], [.2, .24]); B(.39, .125, .036, .032, INK); B(.08, -.0, .05, .05, sp.face); eye(.23, .075, .032); cheek(.19, .155);
+    leg(-.14); leg(.13); const pts = []; for (let i = 0; i <= 14; i++) { const a = 2.75 + i / 14 * 3.3, k = .25 + (i % 2 ? .07 : 0); pts.push([-.04 + Math.cos(a) * k * 1.1, .1 + Math.sin(a) * k]); } P(sp.coat, ...pts, [.16, .2], [-.26, .21]);
+    B(.0, .16, .23, .09, sp.face); B(.16, .11, .16, .145, sp.face); P(sp.face, [.2, .02], [.4, .12], [.2, .24]); B(.39, .125, .036, .032, INK); B(.08, -.0, .05, .05, sp.face); eye(.23, .075, .032); cheek(.19, .155);
   },
 };
 
@@ -107,7 +107,7 @@ export function drawBeast(c, sp, t, L, o) { puffy(c, L, p => beastShape(p, sp, t
 function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = false } = {}) {
   const stride = Math.sin(t * 11) * walk, hop = asleep ? 0 : Math.abs(Math.sin(t * 11)) * walk * .045 * L, breathe = 1 + Math.sin(t * (asleep ? 1.5 : 2.3)) * (asleep ? .03 : .012);
   const flip = Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face;
-  const leg = (x, k = x < 0 ? 1 : -1) => { c.fillStyle = sp.shade; c.beginPath(); c.roundRect(L * x + stride * k * L * .06 - L * .058, L * .1, L * .116, L * .26 - Math.max(0, stride * k) * L * .06, L * .055); c.fill(); };
+  const leg = (x, k = x < 0 ? 1 : -1) => { c.fillStyle = sp.leg ?? sp.shade; c.beginPath(); c.roundRect(L * x + stride * k * L * .06 - L * .058, L * .1, L * .116, L * .26 - Math.max(0, stride * k) * L * .035, L * .055); c.fill(); };
   const eye = (x, y, r = .032) => {
     if (asleep || happy) { c.strokeStyle = '#2a2430'; c.lineWidth = L * .017; c.lineCap = 'round'; c.beginPath(); c.arc(L * x, L * (y + (asleep ? -.008 : .012)), L * r, asleep ? .25 : Math.PI + .25, asleep ? Math.PI - .25 : TAU - .25); c.stroke(); return; }
     const shut = (t * .37 + sp.name.length * .13) % 1 > .965 ? .15 : 1; c.fillStyle = '#2a2430'; blob(c, L * x, L * y, L * r, L * r * 1.15 * shut); c.fillStyle = '#fff'; if (shut === 1) blob(c, L * (x + .009), L * (y - .012), L * r * .36, L * r * .36);
@@ -126,14 +126,15 @@ function beastShape(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = f
     c.fillStyle = '#4a86c5'; c.beginPath(); c.roundRect(L * .165, -L * .25, L * .135, L * .06, L * .025); c.fill(); eye(.265, -.415); cheek(.24, -.36); return c.restore();
   }
   if (sp.shell) {
-    c.fillStyle = sp.face; for (const [x, k] of [[-.2, 1], [.15, -1]]) { c.beginPath(); c.roundRect(L * (x - .065) + stride * k * L * .05, L * .16, L * .13, L * .2, L * .06); c.fill(); }
+    c.fillStyle = sp.face; for (const [x, k] of [[-.2, 1], [.15, -1]]) { c.beginPath(); c.roundRect(L * (x - .07) + stride * k * L * .05, L * .14, L * .14, L * .22, L * .06); c.fill(); }
     c.strokeStyle = sp.face; c.lineCap = 'round'; c.lineWidth = L * .15; c.beginPath(); c.moveTo(L * .2, L * .16); c.lineTo(L * .36, L * .02); c.stroke(); blob(c, L * .38, -L * .02, L * .145, L * .135);
-    c.fillStyle = sp.shade; c.beginPath(); c.ellipse(-L * .04, L * .2, L * .36, L * .38, 0, Math.PI, TAU); c.quadraticCurveTo(L * .3, L * .27, -L * .04, L * .27); c.quadraticCurveTo(-L * .38, L * .27, -L * .4, L * .2); c.fill();
-    c.fillStyle = sp.coat; for (const [x, y, r] of [[-.04, -.03, .1], [-.21, .1, .07], [.13, .1, .07]]) blob(c, L * x, L * y, L * r, L * r * .8); eye(.42, -.04); cheek(.38, .035); return c.restore();
+    c.fillStyle = sp.shade; c.beginPath(); c.ellipse(-L * .04, L * .15, L * .36, L * .36, 0, Math.PI, TAU); c.quadraticCurveTo(L * .3, L * .22, -L * .04, L * .22); c.quadraticCurveTo(-L * .38, L * .22, -L * .4, L * .15); c.fill();
+    c.fillStyle = sp.coat; for (const [x, y, r] of [[-.04, -.07, .1], [-.21, .06, .07], [.13, .06, .07]]) blob(c, L * x, L * y, L * r, L * r * .8); eye(.42, -.04); cheek(.38, .035); return c.restore();
   }
   const sheep = sp.id === 'cloud', goat = sp.horns, low = asleep ? .12 : 0, dark = goat || sheep;
   if (!asleep) { leg(-.17); leg(.13); }
-  c.save(); c.translate(0, L * low); c.scale(1, breathe); if (goat) { c.fillStyle = sp.coat; blob(c, -L * .33, -L * .02, L * .06, L * .05, .6); blob(c, -L * .02, L * .05, L * .3, L * .19); } else fluff(-.03, .045, sheep ? .32 : .29, sheep ? .22 : .18, 9, .1, sp.coat);
+  c.save(); c.translate(0, L * low); c.scale(1, breathe); if (goat) { c.fillStyle = sp.coat; blob(c, -L * .33, -L * .02, L * .06, L * .05, .6); blob(c, -L * .02, L * .05, L * .3, L * .19); } else fluff(-.03, asleep ? .045 : -.005, sheep ? .32 : .29, sheep ? .19 : .16, 9, .1, sp.coat);
+  if (asleep) { c.fillStyle = sp.shade; blob(c, -L * .17, L * .22, L * .075, L * .04); blob(c, L * .09, L * .23, L * .075, L * .04); }
   if (sp.id === 'mayor') { c.fillStyle = '#e0485a'; c.beginPath(); c.roundRect(-L * .17, -L * .2, L * .24, L * .27, L * .04); c.fill(); }
   c.restore();
   const hx = sheep ? .26 : .24, hy = asleep ? .08 : goat ? -.17 : sheep ? -.06 : -.27 - sp.neck * .4, nod = Math.sin(t * (asleep ? 1.5 : 1.9)) * .008;
