@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Tarn | Put It Back</title>
+<meta name="description" content="Some stars fell in the water. Fling them back where they go.">
+<meta property="og:title" content="The Tarn | Put It Back">
+<meta property="og:description" content="Some stars fell in the water. Fling them back where they go.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ryan-zhao313.github.io/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#bfeae2">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/stars.js"></script>
+</head>
+<body class="play stars">
+  <h1 class="sr">The Tarn</h1>
+  <canvas id="ground" aria-hidden="true"></canvas>
+  <canvas id="play" tabindex="0" role="application" aria-label="Dark water with fallen stars. Move to a star, hold space, pull back with the arrow keys and let go."></canvas>
+  <header class="top">
+    <a class="name" href="./">Put It Back</a>
+    <nav id="places" aria-label="Places"></nav>
+    <div id="controls"></div>
+  </header>
+  <footer class="low">
+    <p id="hint" role="status"></p>
+    <p id="weather"></p>
+  </footer>
+  <noscript><p>This one needs JavaScript to run.</p></noscript>
+</body>
+</html>

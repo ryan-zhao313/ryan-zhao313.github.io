@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The River | Put It Back</title>
+<meta name="description" content="Stir the water and carry the lost boats out to sea.">
+<meta property="og:title" content="The River | Put It Back">
+<meta property="og:description" content="Stir the water and carry the lost boats out to sea.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ryan-zhao313.github.io/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#bfeae2">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/river.js"></script>
+</head>
+<body class="play river">
+  <h1 class="sr">The River</h1>
+  <canvas id="ground" aria-hidden="true"></canvas>
+  <canvas id="play" tabindex="0" role="application" aria-label="River with lost boats. Hold space and use the arrow keys to stir the water."></canvas>
+  <header class="top">
+    <a class="name" href="./">Put It Back</a>
+    <nav id="places" aria-label="Places"></nav>
+    <div id="controls"></div>
+  </header>
+  <footer class="low">
+    <p id="hint" role="status"></p>
+    <p id="weather"></p>
+  </footer>
+  <noscript><p>This one needs JavaScript to run.</p></noscript>
+</body>
+</html>
