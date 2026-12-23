@@ -1,9 +1,8 @@
 import { stage, Tap, clamp, lerp, angleTo, TAU, sound, book, rng, smooth, calm } from './core.js';
 import { HERD, drawBeast, drawDog } from './creatures.js';
-import { contact, dim } from './solid.js';
-import { drawTuft } from './scenery.js';
+import { contact, dim, drawTuft } from './scenery.js';
 
-const dog = { x: 0, y: 0, v: 0, t: 0, yaw: .6, look: 0 }, pen = { x: 0, y: 0, r: 122, gate: 0, half: .5 };
+const dog = { x: 0, y: 0, v: 0, t: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 122, gate: 0, half: .5 };
 let herd = [], home = 0, stones = [], flowers = [], tufts = [], barks = [], dusk = 0, total = 8;
 
 const scene = {
@@ -20,7 +19,7 @@ const scene = {
     total = w.tall ? 7 : 9;
     herd = rng(w.day.seed * 71).shuffle(HERD).slice(0, total).map(sp => {
       let p; for (let i = 0; i < 300; i++) { p = { x: w.r.range(.1, .9) * w.W, y: w.r.range(.15, .85) * w.H }; if (w.landAt(p.x, p.y) > .16 && Math.hypot(p.x - pen.x, p.y - pen.y) > pen.r + 90) break; }
-      return { sp, ...p, vx: 0, vy: 0, t: w.r.range(0, 9), asleep: !!sp.sleepy, home: false, graze: w.r.range(0, 4), panic: 0, way: w.r.range(0, TAU), yaw: w.r() < .5 ? .7 : 2.4, look: 0, cheer: 0 };
+      return { sp, ...p, vx: 0, vy: 0, t: w.r.range(0, 9), asleep: !!sp.sleepy, home: false, graze: w.r.range(0, 4), panic: 0, way: w.r.range(0, TAU), side: w.r() < .5 ? 1 : -1, face: 1, cheer: 0 };
     });
     dog.x = w.W / 2; dog.y = w.H / 2;
     const r = rng(w.day.seed * 5); const n = Math.round(pen.r * .22); stones = Array.from({ length: n + 1 }, (_, i) => { const a = pen.gate + pen.half + (TAU - pen.half * 2) * i / n; return { x: Math.cos(a) * pen.r, y: Math.sin(a) * pen.r, r: r.range(15, 18.5), k: r.int(0, 1) }; });
@@ -38,7 +37,7 @@ const scene = {
   },
   update(w, dt) {
     const P = w.pointer, tx = P.seen ? P.x : dog.x, ty = P.seen ? P.y : dog.y, dx = tx - dog.x, dy = ty - dog.y, far = Math.hypot(dx, dy), want = far < 10 ? 0 : Math.min(330, far * 3.4);
-    dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { dog.yaw += angleTo(dog.yaw, Math.atan2(dy, dx)) * Math.min(1, dt * 11); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } if (far <= 14) dog.yaw += angleTo(dog.yaw, Math.cos(dog.yaw) < 0 ? 2.4 : .7) * Math.min(1, dt * 2); dog.t += dt * (.3 + dog.v / 260);
+    dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { if (Math.abs(dx) > 12) dog.side = Math.sign(dx); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } dog.face = lerp(dog.face, dog.side, Math.min(1, dt * 14)); dog.t += dt * (.3 + dog.v / 260);
     if (w.landAt(dog.x, dog.y) < 0 && dog.v > 30 && Math.random() < dt * 12) { w.splash(dog.x, dog.y, 16, 1); if (Math.random() < .2) sound.hush(800, .2, .1); }
     const loose = herd.filter(o => !o.home); let mx = 0, my = 0; for (const o of loose) { mx += o.x; my += o.y; } mx /= loose.length || 1; my /= loose.length || 1;
     for (const o of herd) {
@@ -59,7 +58,7 @@ const scene = {
       if (o.home) { if (nd > pen.r - thick) { o.x = pen.x + nx / nd * (pen.r - thick); o.y = pen.y + ny / nd * (pen.r - thick); } }
       else if (!gap && Math.abs(nd - pen.r) < thick) { const k = cd >= pen.r ? pen.r + thick : pen.r - thick; o.x = pen.x + nx / nd * k; o.y = pen.y + ny / nd * k; }
       if (!o.home && nd < pen.r - 34) { o.home = true; home++; o.graze = 0; const fresh = book.add(o.sp.id); o.cheer = 1.6; sound.chime(home); sound.mumble(o.sp.voice); const left = herd.length - home; w.hint(left ? `${o.sp.name} is in. ${fresh ? o.sp.note + ' ' : ''}${left} to go.` : 'Everyone\'s in. Good dog. A new day brings a new herd.'); }
-      const going = Math.hypot(o.vx, o.vy) > 14; o.yaw += angleTo(o.yaw, going ? Math.atan2(o.vy, o.vx) : Math.cos(o.yaw) < 0 ? 2.4 : .7) * Math.min(1, dt * (going ? 8 : 2)); o.cheer = Math.max(0, o.cheer - dt); o.look = lerp(o.look, d < 230 && !o.home ? clamp(angleTo(o.yaw, Math.atan2(-ey, -ex)), -.9, .9) : Math.sin(o.t * .5) * .3, Math.min(1, dt * 4));
+      if (Math.abs(o.vx) > 9) o.side = Math.sign(o.vx); o.face = lerp(o.face, o.side, Math.min(1, dt * 12)); o.cheer = Math.max(0, o.cheer - dt);
       if (!o.asleep && Math.random() < dt * .012) sound.mumble(o.sp.voice);
     }
     dusk = lerp(dusk, home / herd.length, dt * .6); barks = barks.filter(b => (b.t += dt * 2) < 1);
@@ -74,8 +73,8 @@ const scene = {
     for (const o of [...herd, dog, ...wall, ...w.trees].sort((p, q) => p.y - q.y)) {
       if (o.stone) { const s = o.stone; for (const [z, k, col] of [[-3, 1.1, pal.shade], [3, 1, dim(rock[s.k], .3)], [14, 1, dim(rock[s.k], .3)], [17, .96, rock[s.k]]]) { c.fillStyle = col; c.beginPath(); c.ellipse(o.x, o.y - z, s.r * k, s.r * .74 * k, 0, 0, TAU); c.fill(); } continue; }
       if (o.kind) { w.drawTree(o); continue; }
-      const L = o === dog ? 100 : o.sp.len * 1.9, v = o === dog ? dog.v : Math.hypot(o.vx, o.vy); c.save(); c.translate(o.x, o.y); contact(c, L, pal.shade, .27, .13); c.translate(0, -L * .36);
-      if (o === dog) drawDog(c, dog.t, L, clamp(v / 160), dog.yaw, 0); else drawBeast(c, o.sp, o.t, L, { walk: clamp(v / 60), yaw: o.yaw, look: o.look, asleep: o.asleep, happy: o.home && all || o.cheer > 0 }); c.restore();
+      const L = o === dog ? 92 : o.sp.len * 1.75, v = o === dog ? dog.v : Math.hypot(o.vx, o.vy); c.save(); c.translate(o.x, o.y); contact(c, L, pal.shade, .27, .13); c.translate(0, -L * .36);
+      if (o === dog) drawDog(c, dog.t, L, clamp(v / 160), dog.face); else drawBeast(c, o.sp, o.t, L, { walk: clamp(v / 60), face: o.face, asleep: o.asleep, happy: o.home && all || o.cheer > 0 }); c.restore();
       if (o.asleep) { c.fillStyle = '#fff'; c.font = '800 24px Rethink, sans-serif'; for (let i = 0; i < 3; i++) { const k = (o.t * .35 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillText('z', o.x + 28 + k * 34, o.y - 50 - k * 60); } c.globalAlpha = 1; }
     }
     for (const b of barks) { c.globalAlpha = 1 - b.t; c.strokeStyle = '#fff'; c.lineWidth = 4 * (1 - b.t) + 1; c.beginPath(); c.arc(b.x, b.y, 26 + b.t * 230, 0, TAU); c.stroke(); } c.globalAlpha = 1;

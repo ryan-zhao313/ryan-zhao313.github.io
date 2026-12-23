@@ -1,6 +1,6 @@
 # Put It Back
 
-Four small, slow browser games about returning things to where they belong: fish, boats, a herd, and some stars.
+Three small, slow browser games: go fishing, walk a herd home, and fling some stars back.
 
 Plain HTML, CSS and JavaScript with no build step. To run it locally:
 

@@ -352,7 +352,7 @@ export function stage(name, scene) {
   return world;
 }
 
-const PLACES = [['lake', 'Lake'], ['river', 'River'], ['hill', 'Hill'], ['stars', 'Tarn'], ['book', 'Book']];
+const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn'], ['book', 'Book']];
 
 export function buildNav(name) {
   const ahead = document.createElement('script'); ahead.type = 'speculationrules'; ahead.textContent = '{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}'; document.head.append(ahead);

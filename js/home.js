@@ -1,16 +1,16 @@
 import { stage, clamp, lerp, TAU, sound, rng, calm } from './core.js';
-import { contact, dim } from './solid.js';
-import { FISH, BOATS, HERD, drawFish, drawBeast, drawDog, drawBoat, starDot } from './creatures.js';
+import { contact, dim } from './scenery.js';
+import { FISH, HERD, drawFish, drawBeast, drawDog, starDot } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
 let letters = [], isles = [], links = [], hot = -1, over = null;
 
 const scene = {
   trees: 16,
-  treeAt: (x, y, w) => isles.some(k => { const d = Math.hypot(x - k.x, y - k.y) / k.R; return d < 1 && y < k.y + k.R * .45 && (k.i !== 2 || d > .62); }),
+  treeAt: (x, y, w) => isles.some(k => { const d = Math.hypot(x - k.x, y - k.y) / k.R; return d < 1 && y < k.y + k.R * .45 && (k.i !== 1 || d > .62); }),
   shape(w) {
-    const R = w.tall ? Math.min(w.W * .205, w.H * .115) : Math.min(w.W * .125, w.H * .19);
-    const at = w.tall ? [[.27, .5], [.73, .5], [.27, .76], [.73, .76]] : [[.13, .35], [.37, .72], [.64, .72], [.87, .35]];
+    const R = w.tall ? Math.min(w.W * .205, w.H * .115) : Math.min(w.W * .125, w.H * .2);
+    const at = w.tall ? [[.28, .5], [.72, .62], [.3, .77]] : [[.135, .56], [.5, .7], [.865, .56]];
     isles = at.map(([x, y], i) => ({ x: x * w.W, y: y * w.H, R, i }));
   },
   land(x, y, w, n) {
@@ -18,8 +18,7 @@ const scene = {
     for (const k of isles) {
       const dx = x - k.x, dy = y - k.y, d = Math.hypot(dx, dy) / k.R + (n(x / 90, y / 90) - .5) * .3; let v = (1 - d) * 1.35;
       if (k.i === 0) v = Math.min(v, (d - .56) * 1.7);
-      if (k.i === 1) v = Math.min(v, (Math.abs(dy / k.R + Math.sin(dx / k.R * 3) * .2) - .24) * 2.2);
-      if (k.i === 3) v = Math.min(v, (d - .6) * 1.7);
+      if (k.i === 2) v = Math.min(v, (d - .6) * 1.7);
       h = Math.max(h, v);
     }
     return Math.max(h, -.95);
@@ -33,7 +32,7 @@ const scene = {
   },
   start(w) {
     links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
-    const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 90)).slice(0, 4), boats: r.shuffle(BOATS).slice(0, 2), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
+    const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 90)).slice(0, 4), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
     scene.layout(w);
   },
   resized(w) { scene.layout(w); },
@@ -50,15 +49,14 @@ const scene = {
     isles.forEach((k, i) => {
       const s = k.R / 170, go = hot === i ? 1 : 0; k.lift = lerp(k.lift ?? 0, go, Math.min(1, dt * 7)); k.t = (k.t ?? 0) + dt * (1 + k.lift * 1.7);
       if (hot === i && !calm && Math.random() < dt * 5) { const a = Math.random() * TAU; w.splash(k.x + Math.cos(a) * k.R * 1.12, k.y + Math.sin(a) * k.R * 1.12, 18, .8); }
-      c.save(); c.translate(k.x, k.y); const sh = (fn, dx = 5, dy = 8) => { c.save(); c.translate(dx, dy); fn(pal.shade); c.restore(); fn(); };
+      c.save(); c.translate(k.x, k.y);
       if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * (.3 + j * .05) * (j % 2 ? 1 : -1) + j * 1.6, r = k.R * (.17 + j * .075); c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + (j % 2 ? TAU / 4 : -TAU / 4)); drawFish(c, sp, k.t, 58 * s, { seed: j }); c.restore(); });
-      if (i === 1) w.cast.boats.forEach((b, j) => { const u = ((k.t * .07 + j * .5) % 1) * 2 - 1, x = u * k.R * .95, y = -Math.sin(u * 2.85) * k.R * .2; c.save(); c.globalAlpha = clamp((1 - Math.abs(u)) * 7); c.translate(x, y); sh(f => { if (f) { c.fillStyle = f; c.beginPath(); c.ellipse(0, 0, 24 * s, 11 * s, 0, 0, TAU); c.fill(); } else drawBoat(c, b, 60 * s, -Math.cos(u * 2.85) * .5); }); c.restore(); });
-      if (i === 2) {
-        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .1 + j * 1.55, r = k.R * (.36 + .12 * Math.sin(j * 2.4)); return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .85, yaw: a + TAU / 4, L: sp.len * 1.35 * s }; });
-        const a = k.t * .5; crew.push({ x: Math.cos(a) * k.R * .68, y: Math.sin(a) * k.R * .6, yaw: a + TAU / 4, L: 72 * s });
-        for (const o of crew.sort((p, q) => p.y - q.y)) { c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, k.t, o.L, { walk: .4, yaw: o.yaw }); else drawDog(c, k.t * .7, o.L, .8, o.yaw); c.restore(); }
+      if (i === 1) {
+        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .1 + j * 1.55, r = k.R * (.36 + .12 * Math.sin(j * 2.4)); return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .85, face: clamp(-Math.sin(a) * 5, -1, 1), L: sp.len * 1.3 * s }; });
+        const a = k.t * .5; crew.push({ x: Math.cos(a) * k.R * .68, y: Math.sin(a) * k.R * .6, face: clamp(-Math.sin(a) * 5, -1, 1), L: 68 * s });
+        for (const o of crew.sort((p, q) => p.y - q.y)) { c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, k.t, o.L, { walk: .4, face: o.face }); else drawDog(c, k.t * .7, o.L, .8, o.face); c.restore(); }
       }
-      if (i === 3) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }
+      if (i === 2) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }
       c.restore();
     });
     for (const l of letters) {
@@ -68,7 +66,7 @@ const scene = {
     }
   },
   glow(w) {
-    const c = w.ctx, k = isles[3], s = k.R / 170; [[-.32, .12], [-.12, -.22], [.12, .02], [.34, -.2], [.2, .3], [-.18, .34]].forEach(([x, y], j) => { const X = k.x + x * k.R, Y = k.y + y * k.R + Math.sin(k.t + j) * 3, g = c.createRadialGradient(X, Y, 1, X, Y, 30 * s); g.addColorStop(0, `rgba(255,232,150,${.5 + k.lift * .4})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 30 * s, 0, TAU); c.fill(); starDot(c, X, Y, (8 + (j % 3) * 1.6) * s * (1 + k.lift * .25), k.t * .3 + j, '#fff0b4'); });
+    const c = w.ctx, k = isles[2], s = k.R / 170; [[-.32, .12], [-.12, -.22], [.12, .02], [.34, -.2], [.2, .3], [-.18, .34]].forEach(([x, y], j) => { const X = k.x + x * k.R, Y = k.y + y * k.R + Math.sin(k.t + j) * 3, g = c.createRadialGradient(X, Y, 1, X, Y, 30 * s); g.addColorStop(0, `rgba(255,232,150,${.5 + k.lift * .4})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 30 * s, 0, TAU); c.fill(); starDot(c, X, Y, (8 + (j % 3) * 1.6) * s * (1 + k.lift * .25), k.t * .3 + j, '#fff0b4'); });
   },
 };
 const at = P => letters.find(l => Math.hypot(l.hx - P.x, l.hy - P.y) < l.r * 1.2) ?? null;

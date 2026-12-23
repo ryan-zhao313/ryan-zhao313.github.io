@@ -3,7 +3,7 @@ import { rng, clamp } from './math.js';
 const SCALE = [0, 2, 4, 5, 7, 9, 11], PENTA = [0, 2, 4, 7, 9];
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 const degree = d => SCALE[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
-const TUNES = { home: [65, 74], lake: [65, 70], river: [62, 76], hill: [67, 82], stars: [60, 60] };
+const TUNES = { home: [65, 74], lake: [65, 70], hill: [67, 82], stars: [60, 60] };
 /* Chord roots as scale steps, one bar each. The tune is played A A B A. */
 const A = [0, 5, 1, 4, 2, 5, 3, 4], B = [3, 2, 1, 0, 3, 2, 1, 4];
 const RHYTHMS = [[0, 1.5, 2], [0, 1, 2.5], [.5, 1.5, 3], [0, 2], [0, .5, 1.5, 3], [1, 2, 2.5]];

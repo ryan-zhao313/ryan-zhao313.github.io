@@ -3,7 +3,7 @@ import { sound, book, buildNav, getDay, calm } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
 buildNav('book'); sound.setup('home', getDay());
-const PLACES = [['lake', 'Lake'], ['river', 'River'], ['hill', 'Hill'], ['stars', 'Tarn']], pages = document.getElementById('pages'), views = [];
+const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn']], pages = document.getElementById('pages'), views = [];
 
 function render() {
   const have = book.all(); pages.replaceChildren(); views.length = 0;
@@ -17,7 +17,7 @@ function render() {
       const got = have[item.id], li = document.createElement('li'), pic = document.createElement('canvas'), n = document.createElement('h3'), p = document.createElement('p');
       pic.width = 360; pic.height = 220; pic.setAttribute('aria-hidden', 'true'); li.className = got ? 'met' : 'unmet';
       n.textContent = got ? item.name : 'Not met yet'; p.textContent = got ? item.note : hintFor(item); li.append(pic, n, p);
-      if (got) { const f = document.createElement('p'); f.className = 'facts'; f.textContent = (got.n === 1 ? 'Put back once' : got.n === 2 ? 'Put back twice' : `Put back ${got.n} times`) + (got.best ? `, biggest ${cm(got.best)}` : ''); li.append(f); }
+      if (got) { const f = document.createElement('p'); f.className = 'facts'; f.textContent = `${item.place === 'lake' ? 'Caught' : 'Put back'} ${got.n === 1 ? 'once' : got.n === 2 ? 'twice' : `${got.n} times`}` + (got.best ? `, biggest ${cm(got.best)}` : ''); li.append(f); }
       list.append(li); views.push({ pic, item, got, seen: false, t: Math.random() * 9 });
     }
     pages.append(sec);
@@ -26,11 +26,11 @@ function render() {
 }
 function hintFor(i) {
   if (i.when?.includes('night')) return 'Comes out at night.'; if (i.when) return 'Likes early morning and evening.'; if (i.weather) return { rain: 'Likes the rain.', mist: 'Somewhere in the mist.', petals: 'Follows the blossom.' }[i.weather[0]];
-  return { fish: i.rare ? 'Rarely seen.' : 'Somewhere in the lake.', thing: 'Somebody dropped it.', boat: 'Drifting about.', beast: 'Out on the hill.', shape: 'Fell out of the sky.' }[i.kind];
+  return { fish: i.rare ? 'Rarely seen.' : 'Somewhere in the lake.', thing: 'Somebody dropped it.', beast: 'Out on the hill.', shape: 'Fell out of the sky.' }[i.kind];
 }
 function paint(v) {
   const c = v.pic.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 360, 220); c.translate(v.item.kind === 'fish' ? 192 : 180, 110); c.rotate(-.1);
-  const L = { fish: v.item.girth > .3 ? 190 : 270, thing: 170, boat: v.item.len > 90 ? 260 : 215, beast: 190, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
+  const L = { fish: v.item.girth > .3 ? 190 : 270, thing: 170, beast: 190, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
   if (!v.got) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ghost'); c.fillRect(0, 0, 360, 220); }
 }
 const eye = new IntersectionObserver(es => es.forEach(e => { const v = views.find(o => o.pic === e.target); if (v) v.seen = e.isIntersecting; }));
