@@ -1,8 +1,8 @@
 import { ALL, drawItem, cm } from './creatures.js';
-import { book, buildNav, getDay, calm } from './core.js';
+import { sound, book, buildNav, getDay, calm } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
-buildNav('book');
+buildNav('book'); sound.setup('home', getDay());
 const PLACES = [['lake', 'Lake'], ['river', 'River'], ['hill', 'Hill'], ['stars', 'Tarn']], pages = document.getElementById('pages'), views = [];
 
 function render() {

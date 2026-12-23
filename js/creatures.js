@@ -1,4 +1,5 @@
-import { TAU, rng, clamp, lerp } from './core.js';
+import { TAU, rng, clamp, lerp } from './math.js';
+import { Solid, drawStack } from './solid.js';
 
 const blob = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fill(); };
 const poly = (c, pts) => { c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.closePath(); c.fill(); };
@@ -8,15 +9,10 @@ const poly = (c, pts) => { c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.cl
 const F = (id, name, note, o) => ({ id, name, note, place: 'lake', kind: 'fish', size: [20, 40], girth: .17, tail: 'fork', pace: 1, shy: .5, pull: .5, fins: 1, ...o });
 export const FISH = [
   F('marmalade', 'Marmalade', 'Sticks to the shallows. Leaves slightly sweeter than it arrived.', { size: [22, 38], base: '#f08a24', back: '#c95a12', mark: '#ffd27a', pattern: 'spots' }),
-  F('butterknife', 'Butter Knife', 'Thin, polite, and always the last one left in the drawer.', { size: [18, 34], girth: .09, base: '#d9e6ec', back: '#8fa8b8', mark: '#ffffff', pattern: 'line', pace: 1.5 }),
   F('pyjama', 'Pyjama Carp', 'Stripes all over. Has not been properly awake since spring.', { size: [40, 66], girth: .22, base: '#fff3e2', back: '#e9d3bd', mark: '#3e6fb0', pattern: 'stripes', tail: 'fan', pace: .55, pull: .6 }),
-  F('trafficcone', 'Traffic Cone', 'Everyone swims around it without knowing why.', { size: [20, 32], girth: .2, base: '#ff6a2b', back: '#e04d14', mark: '#ffffff', pattern: 'bands' }),
-  F('librarian', 'The Librarian', 'Shushes the ducks. Knows exactly where everything is.', { size: [44, 70], girth: .15, base: '#7e8b8c', back: '#4f5c62', mark: '#b9c6c4', pattern: 'scales', shy: .8, pull: .5 }),
-  F('smalltalk', 'Small Talk', 'Mentions the weather, then goes.', { size: [8, 14], base: '#8fd0c8', back: '#4a9a98', mark: '#e6fff8', pattern: 'line', pace: 1.4, shy: .2, pull: .15 }),
   F('patches', 'Patches', 'No two are alike, and each one has checked.', { size: [38, 64], girth: .21, base: '#fffaf2', back: '#eadfd2', mark: '#e4502e', pattern: 'patches', tail: 'fan', pace: .7 }),
   F('inkwell', 'Inkwell', 'Dropped once. Never quite came out.', { size: [30, 52], girth: .2, base: '#2b3354', back: '#171c33', mark: '#6474b4', pattern: 'spots', tail: 'fan' }),
   F('hiccup', 'Hiccup', 'Swims in jerks. Has tried holding its breath.', { size: [16, 28], girth: .2, base: '#f7d154', back: '#d9a420', mark: '#a9670f', pattern: 'bands', jerk: 1, pace: 1.3 }),
-  F('badpenny', 'Bad Penny', 'Put it back all you like.', { size: [14, 24], girth: .26, base: '#c9793f', back: '#8a4a22', mark: '#f0b27c', pattern: 'scales', shy: .1 }),
   F('grandpa', 'Grandpa Pike', 'Was here before the lake, and will tell you so.', { size: [80, 124], girth: .11, base: '#8c9a55', back: '#56642f', mark: '#d2d796', pattern: 'spots', shy: .7, pull: 1, pace: .8, rare: .5 }),
   F('blush', 'Blush', 'Turns pinker the longer you look.', { size: [18, 30], base: '#ffb3c1', back: '#e67d98', mark: '#fff0f3', pattern: 'patches', when: ['dawn', 'evening'] }),
   F('midnight', 'Midnight Snack', 'Only out after dark. Never admits what it ate.', { size: [26, 48], girth: .19, base: '#5647a8', back: '#2e2470', mark: '#ffe27a', pattern: 'spots', when: ['night'], shy: .3 }),
@@ -24,6 +20,10 @@ export const FISH = [
   F('foghorn', 'Foghorn', 'You hear about it first, and see it a good while later.', { size: [50, 82], girth: .24, base: '#dfe7e6', back: '#a9b9bd', mark: '#ffffff', pattern: 'patches', tail: 'fan', weather: ['mist'], pace: .5, pull: .7 }),
   F('confetti', 'Confetti', 'Late to every party. Brings its own.', { size: [16, 30], base: '#8fe0c0', back: '#3da98d', mark: '#ff7fa8', pattern: 'spots', weather: ['petals'], pace: 1.2 }),
   F('landlord', 'The Landlord', 'Owns the deep end. Lets you stay.', { size: [140, 190], girth: .23, base: '#3f5a5e', back: '#22383d', mark: '#7fa09c', pattern: 'scales', tail: 'fan', shy: .9, pull: 1.2, pace: .45, rare: .28 }),
+  F('frills', 'Frills', 'An axolotl. Smiling since birth, and not about to stop.', { size: [28, 44], girth: .2, base: '#ffb0cd', back: '#ff7fae', mark: '#ffd9e8', pattern: 'spots', tail: 'fan', pace: .8, shy: .2, extra: 'gills' }),
+  F('puff', 'Deep Breath', 'Holding it. Has been for some time.', { size: [22, 36], girth: .36, base: '#ffd84a', back: '#f0a52a', mark: '#fff4c2', pattern: 'spots', pace: .7, extra: 'spikes' }),
+  F('unicorn', 'Toothpick', 'A narwhal, travel size.', { size: [70, 110], girth: .2, base: '#9fc6f2', back: '#5f8fd6', mark: '#e4f1ff', pattern: 'spots', tail: 'fan', pace: .8, rare: .6, extra: 'horn' }),
+  F('nigiri', 'Nigiri', 'Got away once. Does not like to talk about it.', { size: [24, 38], girth: .21, base: '#ff8a5c', back: '#ff6f45', mark: '#ffd2bd', pattern: 'stripes', extra: 'rice' }),
 ];
 
 export function drawFish(c, sp, t, L, { flat, effort = 1, seed = 1 } = {}) {
@@ -54,6 +54,10 @@ export function drawFish(c, sp, t, L, { flat, effort = 1, seed = 1 } = {}) {
     c.fillStyle = back; if (!flat) c.globalAlpha *= .82;
     const l = L * .17 * k; c.beginPath(); c.moveTo(0, -l * .1); c.quadraticCurveTo(l * .7, -l * .5, l, 0); c.quadraticCurveTo(l * .5, l * .35, 0, l * .22); c.fill(); c.restore();
   }
+  if (sp.extra === 'rice') { c.fillStyle = flat ?? '#fffdf6'; for (let i = 0; i < 7; i++) for (const k of [-1, 1]) { const s = .16 + i * .085; blob(c, X(s), spine(s) + k * wide(s) * .92, L * .05, L * .05); } }
+  if (sp.extra === 'spikes') { c.fillStyle = back; for (let i = 1; i < 11; i++) for (const k of [-1, 1]) { const s = i * .072, x = X(s), y = spine(s) + k * wide(s); poly(c, [[x + L * .028, y - k * 2], [x - L * .012, y + k * L * .07], [x - L * .03, y - k * 2]]); } }
+  if (sp.extra === 'gills') { c.strokeStyle = back; c.lineCap = 'round'; c.lineWidth = L * .034; for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { const a = k * (1.15 + i * .5 + Math.sin(sway * .5 + i) * .1), x = X(.2 + i * .035), y = k * wide(.2) * .8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * L * .13, y + Math.sin(a) * L * .13); c.stroke(); } }
+  if (sp.extra === 'horn') { c.fillStyle = flat ?? '#fff3cf'; poly(c, [[X(.03), -L * .02], [X(-.3), 0], [X(.03), L * .02]]); }
   outline(); c.fillStyle = base; c.fill();
   if (!flat) {
     c.save(); outline(); c.clip();
@@ -66,7 +70,7 @@ export function drawFish(c, sp, t, L, { flat, effort = 1, seed = 1 } = {}) {
     if (sp.pattern === 'scales') { c.strokeStyle = m; c.globalAlpha *= .55; c.lineWidth = L * .007; for (let i = 0; i < 12; i++) for (let k = -3; k <= 3; k++) { const s = .24 + i * .054; c.beginPath(); c.arc(X(s), spine(s) + (k + (i % 2) * .5) * w * .34, w * .2, -1.2, 1.2); c.stroke(); } }
     c.restore();
     c.save(); outline(); c.clip();
-    c.strokeStyle = sp.back; c.globalAlpha *= .5; c.lineWidth = w * .5; c.lineCap = 'round'; c.beginPath(); for (let i = 2; i <= 17; i++) c.lineTo(X(i / 20), spine(i / 20)); c.stroke();
+    c.strokeStyle = sp.back; c.globalAlpha *= .4; c.lineWidth = w * .5; c.lineCap = 'round'; c.beginPath(); for (let i = 2; i <= 17; i++) c.lineTo(X(i / 20), spine(i / 20)); c.stroke();
     c.strokeStyle = '#fff'; c.globalAlpha *= .75; c.lineWidth = w * .16; c.beginPath(); for (let i = 3; i <= 13; i++) c.lineTo(X(i / 20), spine(i / 20) - wide(i / 20) * .46); c.stroke();
     c.restore();
     const ex = X(ray ? .16 : .1), ey = wide(ray ? .16 : .1) * (ray ? .3 : .74), er = clamp(L * .02, 1.1, 7);
@@ -116,101 +120,174 @@ export function drawHat(c, R) {
 
 /* ---------- boats, bow towards +x ---------- */
 
+/* How tall each one is, and whatever stands on its deck: painted slice by slice, f runs from bottom to top. */
+const edge = (top, a, b) => top ? a : b;
+const SOLID = {
+  paper: { high: .1, rise: { h: .26, paint: (c, L, f, top) => { c.fillStyle = edge(top, '#fff', '#d5def2'); const k = 1 - f; poly(c, [[L * .24 * k, 0], [0, -L * .12 * k], [-L * .24 * k, 0], [0, L * .12 * k]]); } } },
+  swan: { high: .16, rise: { h: .42, paint: (c, L, f, top) => { c.fillStyle = edge(top || f > .7, '#fff', '#cfd9f2'); blob(c, L * (.26 + Math.sin(f * 3) * .08), 0, L * (f > .72 ? .1 : .06), L * (f > .72 ? .085 : .06)); if (f > .74 && f < .9) { c.fillStyle = '#ff8f3a'; poly(c, [[L * .36, -L * .04], [L * .5, 0], [L * .36, L * .04]]); } if (f > .84 && f < .95) { c.fillStyle = '#2a2140'; for (const k of [-1, 1]) blob(c, L * .33, k * L * .072, L * .018, L * .018); } } } },
+  bathtub: { high: .28, rise: { h: .2, paint: (c, L, f, top) => { c.save(); c.translate(L * .2, L * .03); const r = f < .55 ? .15 : .1; c.fillStyle = edge(top || f > .5, '#ffd034', '#e0a11c'); blob(c, f < .55 ? 0 : L * .05, 0, L * r, L * r * .85); if (f > .6 && f < .8) { c.fillStyle = '#ff7a2e'; poly(c, [[L * .12, -L * .04], [L * .21, 0], [L * .12, L * .04]]); } c.restore(); } } },
+  tug: { high: .16, rise: { h: .34, paint: (c, L, f, top) => { if (f < .55) { c.fillStyle = f > .18 && f < .42 ? '#7fd3f2' : edge(f > .5, '#fff', '#d5dcf0'); c.beginPath(); c.roundRect(-L * .1, -L * .13, L * .3, L * .26, 4); c.fill(); } c.fillStyle = f > .75 && f < .9 ? '#fff' : edge(top, '#2a2140', '#ff5a5f'); blob(c, -L * .24, 0, L * .085, L * .085); } } },
+  ring: { high: .16 },
+  ferry: { high: .1, rise: { h: .2, paint: (c, L, f, top) => { c.fillStyle = f > .3 && f < .62 ? '#5fc6ee' : edge(top, '#fff', '#d5dcf0'); c.beginPath(); c.roundRect(-L * .32, -L * .12, L * .54, L * .24, 5); c.fill(); if (top) { c.fillStyle = '#ff5a5f'; c.fillRect(-L * .1, -L * .12, L * .05, L * .24); c.fillStyle = '#ffd034'; c.beginPath(); c.roundRect(L * .06, -L * .08, L * .1, L * .16, 3); c.fill(); } } } },
+  banana: { high: .15 },
+  cake: { high: .1, rise: { h: .42, paint: (c, L, f, top) => { if (f < .62) { c.fillStyle = f > .56 ? '#fff' : f > .22 && f < .34 ? '#fff3d6' : '#ff8fb0'; blob(c, 0, 0, L * .36, L * .36); if (f > .56) { c.fillStyle = '#ff5a5f'; for (let i = 0; i < 7; i++) blob(c, Math.cos(i * TAU / 7) * L * .27, Math.sin(i * TAU / 7) * L * .27, L * .045, L * .045); } } else for (let i = 0; i < 3; i++) { c.fillStyle = f > .86 ? '#ffd034' : '#4aa8f0'; blob(c, Math.cos(i * TAU / 3) * L * .1, Math.sin(i * TAU / 3) * L * .1, L * (f > .86 ? .034 * (1.4 - f) * 2.4 : .02), L * (f > .86 ? .034 * (1.4 - f) * 2.4 : .02)); } } } },
+};
+/** One boat, seen from the same angle as everything else. */
+export const drawBoat = (c, b, L, a, roll = 0) => drawStack(c, b, L, b.paint, { a, high: b.high, rise: b.rise, roll });
+
+
 const hull = (c, L, w, col, inner) => {
   const path = k => { c.beginPath(); c.moveTo(L * .5 * k, 0); c.bezierCurveTo(L * .3 * k, -w * k, -L * .2 * k, -w * 1.08 * k, -L * .46 * k, -w * .72 * k); c.quadraticCurveTo(-L * .5 * k, 0, -L * .46 * k, w * .72 * k); c.bezierCurveTo(-L * .2 * k, w * 1.08 * k, L * .3 * k, w * k, L * .5 * k, 0); c.fill(); };
   c.fillStyle = col; path(1); if (inner) { c.fillStyle = inner; path(.84); }
 };
-const B = (id, name, note, len, heavy, paint) => ({ id, name, note, place: 'river', kind: 'boat', len, heavy, paint });
+const B = (id, name, note, len, heavy, paint, o) => ({ id, name, note, place: 'river', kind: 'boat', len, heavy, paint, ...SOLID[id], ...o });
 export const BOATS = [
   B('paper', 'Paper Boat', 'Made from page four of something important.', 46, .5, (c, L) => { hull(c, L, L * .24, '#fbfdff'); c.fillStyle = '#d5e0e8'; poly(c, [[L * .48, 0], [0, -L * .03], [-L * .46, 0], [0, L * .24]]); c.fillStyle = '#eef4f7'; poly(c, [[L * .2, 0], [0, -L * .12], [-L * .2, 0], [0, L * .12]]); c.strokeStyle = '#a7bac7'; c.lineWidth = 1; c.beginPath(); c.moveTo(-L * .46, 0); c.lineTo(L * .48, 0); c.stroke(); }),
-  B('rowboat', 'Rowing Boat', 'Slipped its knot. Regrets nothing.', 62, .8, (c, L) => { hull(c, L, L * .2, '#b34a36', '#e8c08e'); c.fillStyle = '#9c6a3e'; for (const x of [-.25, .02, .24]) c.fillRect(L * x, -L * .15, L * .06, L * .3); c.strokeStyle = '#f2dfbd'; c.lineWidth = L * .035; c.beginPath(); c.moveTo(-L * .2, -L * .12); c.lineTo(L * .22, -L * .05); c.moveTo(-L * .2, L * .12); c.lineTo(L * .22, L * .06); c.stroke(); }),
-  B('swan', 'Swan Pedalo', 'Seats two. Tolerates one.', 74, 1.1, (c, L) => { c.fillStyle = '#fff'; blob(c, -L * .08, 0, L * .4, L * .27); c.fillStyle = '#dfe9ee'; blob(c, -L * .16, -L * .19, L * .27, L * .08, .12); blob(c, -L * .16, L * .19, L * .27, L * .08, -.12); c.fillStyle = '#5fa8c2'; c.beginPath(); c.roundRect(-L * .26, -L * .12, L * .26, L * .24, 4); c.fill(); c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = L * .1; c.beginPath(); c.moveTo(L * .16, 0); c.lineTo(L * .36, 0); c.stroke(); c.fillStyle = '#fff'; blob(c, L * .38, 0, L * .09, L * .075); c.fillStyle = '#ef7d2d'; poly(c, [[L * .44, -L * .035], [L * .55, 0], [L * .44, L * .035]]); }),
+  B('swan', 'Swan Pedalo', 'Seats two. Tolerates one.', 74, 1.1, (c, L) => { c.fillStyle = '#fff'; blob(c, -L * .08, 0, L * .4, L * .27); c.fillStyle = '#dfe9ee'; blob(c, -L * .16, -L * .19, L * .27, L * .08, .12); blob(c, -L * .16, L * .19, L * .27, L * .08, -.12); c.fillStyle = '#5fa8c2'; c.beginPath(); c.roundRect(-L * .26, -L * .12, L * .26, L * .24, 4); c.fill(); }),
   B('bathtub', 'Bathtub', 'Occupied, technically.', 60, 1.2, (c, L) => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-L * .46, -L * .25, L * .92, L * .5, L * .24); c.fill(); c.fillStyle = '#9edbe4'; c.beginPath(); c.roundRect(-L * .38, -L * .18, L * .76, L * .36, L * .18); c.fill(); c.fillStyle = 'rgba(255,255,255,.92)'; for (const [x, y, r] of [[-.2, -.06, .09], [-.08, .06, .1], [.05, -.05, .08], [-.26, .07, .06]]) blob(c, L * x, L * y, L * r, L * r); c.save(); c.translate(L * .2, L * .03); drawDuck(c, L * .24); c.restore(); c.fillStyle = '#c0a24c'; blob(c, L * .43, 0, L * .035, L * .08); }),
   B('tug', 'Little Tug', 'Has pulled bigger things than this.', 72, 1.5, (c, L) => { hull(c, L, L * .24, '#20485e', '#d8a55c'); c.fillStyle = '#f5efe0'; c.beginPath(); c.roundRect(-L * .14, -L * .14, L * .32, L * .28, 5); c.fill(); c.fillStyle = '#7fc0cc'; c.fillRect(L * .1, -L * .11, L * .05, L * .22); c.fillStyle = '#e04f38'; blob(c, -L * .24, 0, L * .09, L * .09); c.fillStyle = '#2a2f36'; blob(c, -L * .24, 0, L * .05, L * .05); }),
-  B('canoe', 'Canoe', 'Goes equally well in either direction, and does.', 78, .7, (c, L) => { c.fillStyle = '#3f8a62'; c.beginPath(); c.moveTo(L * .5, 0); c.quadraticCurveTo(0, -L * .24, -L * .5, 0); c.quadraticCurveTo(0, L * .24, L * .5, 0); c.fill(); c.fillStyle = '#e6cf9c'; c.beginPath(); c.moveTo(L * .4, 0); c.quadraticCurveTo(0, -L * .165, -L * .4, 0); c.quadraticCurveTo(0, L * .165, L * .4, 0); c.fill(); c.fillStyle = '#8a5d35'; for (const x of [-.2, 0, .18]) c.fillRect(L * x, -L * .075, L * .03, L * .15); }),
   B('ring', 'Pool Ring', 'A long way from the pool.', 52, .4, (c, L) => { for (let i = 0; i < 8; i++) { c.strokeStyle = i % 2 ? '#fff' : '#ff6f7d'; c.lineWidth = L * .2; c.beginPath(); c.arc(0, 0, L * .33, i * TAU / 8, (i + 1.03) * TAU / 8); c.stroke(); } c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = L * .035; c.beginPath(); c.arc(0, 0, L * .37, 3.4, 4.9); c.stroke(); }),
-  B('sail', 'Small Yacht', 'Named after somebody\'s aunt.', 80, .9, (c, L) => { hull(c, L, L * .16, '#fdfdf8', '#dcb47c'); c.fillStyle = '#ffd34f'; c.beginPath(); c.moveTo(L * .1, 0); c.quadraticCurveTo(-L * .15, -L * .3, -L * .42, -L * .24); c.lineTo(L * .1, 0); c.fill(); c.fillStyle = '#f36b4f'; c.beginPath(); c.moveTo(L * .44, 0); c.quadraticCurveTo(L * .24, -L * .2, L * .1, -L * .16); c.lineTo(L * .1, 0); c.fill(); c.fillStyle = '#6a4a2f'; blob(c, L * .1, 0, L * .022, L * .022); }),
   B('ferry', 'Island Ferry', 'Eleven minutes late since it was built.', 108, 2.2, (c, L) => { hull(c, L, L * .19, '#f4f7f4', '#4e9aa6'); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-L * .32, -L * .13, L * .52, L * .26, 5); c.fill(); for (let i = 0; i < 5; i++) { c.fillStyle = ['#e4604a', '#f2bd43', '#4178a8', '#73a95c', '#d88bb0'][i]; c.beginPath(); c.roundRect(-L * .28 + i * L * .09, -L * .085, L * .065, L * .17, 3); c.fill(); } c.fillStyle = '#24465c'; c.fillRect(L * .22, -L * .09, L * .06, L * .18); }),
   B('banana', 'Banana Boat', 'Not a boat. Not a banana.', 74, .6, (c, L) => { c.strokeStyle = '#f7cd35'; c.lineCap = 'round'; c.lineWidth = L * .19; c.beginPath(); c.moveTo(-L * .38, L * .06); c.quadraticCurveTo(0, -L * .15, L * .38, L * .06); c.stroke(); c.strokeStyle = '#fbe48a'; c.lineWidth = L * .05; c.beginPath(); c.moveTo(-L * .34, L * .02); c.quadraticCurveTo(0, -L * .18, L * .34, L * .02); c.stroke(); c.fillStyle = '#6e5424'; blob(c, L * .46, L * .09, L * .04, L * .05); c.fillStyle = '#3a78a0'; for (const x of [-.2, 0, .2]) blob(c, L * x, -L * .03 + Math.abs(x) * L * .1, L * .035, L * .06); }),
-  B('raft', 'Raft', 'Four barrels and an opinion.', 64, 1, (c, L) => { for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#b98a55' : '#a87643'; c.beginPath(); c.roundRect(-L * .44 + (i % 3) * 2, -L * .33 + i * L * .11, L * .86, L * .1, L * .04); c.fill(); } c.fillStyle = '#6e4b2a'; c.fillRect(-L * .28, -L * .33, L * .05, L * .65); c.fillRect(L * .2, -L * .33, L * .05, L * .65); c.fillStyle = '#fff'; c.save(); c.rotate(.2); c.fillRect(-L * .12, -L * .13, L * .24, L * .22); c.fillStyle = '#d9574a'; blob(c, 0, -L * .02, L * .06, L * .06); c.restore(); }),
   B('cake', 'Birthday Cake', 'Happy birthday to whoever is downstream.', 56, 1, (c, L) => { c.fillStyle = '#d7e6ee'; blob(c, 0, 0, L * .48, L * .47); c.fillStyle = '#f7a9bd'; blob(c, 0, 0, L * .38, L * .37); c.fillStyle = '#fff'; for (let i = 0; i < 12; i++) blob(c, Math.cos(i * TAU / 12) * L * .33, Math.sin(i * TAU / 12) * L * .32, L * .06, L * .06); for (let i = 0; i < 5; i++) { const x = Math.cos(i * TAU / 5) * L * .17, y = Math.sin(i * TAU / 5) * L * .17; c.fillStyle = '#4d9cc4'; blob(c, x, y, L * .035, L * .035); c.fillStyle = '#ffdf5e'; blob(c, x + 1, y - 1, L * .02, L * .02); } c.fillStyle = '#c8384a'; blob(c, 0, 0, L * .05, L * .05); }),
+  B('teacup', 'Teacup', 'Storm sold separately.', 56, .8, (c, L) => { c.fillStyle = '#fff'; blob(c, 0, 0, L * .5, L * .5); c.fillStyle = '#ffd3df'; blob(c, 0, 0, L * .42, L * .42); }, { high: .07, rise: { h: .34, paint: (c, L, f, top) => { if (f > .25 && f < .8) { c.fillStyle = '#e0648a'; blob(c, L * (.38 + .1 * Math.sin((f - .25) / .55 * Math.PI)), 0, L * .05, L * .04); } const r = L * (.24 + f * .1); c.fillStyle = edge(top, '#fff', f > .4 && f < .62 ? '#fff' : '#ff7f9b'); blob(c, 0, 0, r, r); if (top) { c.fillStyle = '#c9763a'; blob(c, 0, 0, r * .84, r * .84); c.fillStyle = '#e39a57'; blob(c, -L * .08, -L * .06, L * .12, L * .07, .5); } } } }),
+  B('pizza', 'Last Slice', 'Everyone was too polite.', 66, .5, (c, L) => { c.fillStyle = '#e59a43'; c.beginPath(); c.moveTo(-L * .42, -L * .32); c.quadraticCurveTo(-L * .52, 0, -L * .42, L * .32); c.lineTo(-L * .28, L * .3); c.lineTo(-L * .28, -L * .3); c.fill(); c.fillStyle = '#ffd25e'; poly(c, [[-L * .3, -L * .3], [L * .48, 0], [-L * .3, L * .3]]); c.fillStyle = '#ee4f4a'; for (const [x, y] of [[-.17, -.12], [-.12, .13], [.1, -.01]]) blob(c, L * x, L * y, L * .075, L * .075); c.fillStyle = '#4fae5a'; for (const [x, y] of [[-.02, -.1], [.02, .1], [.25, .02], [-.22, .02]]) blob(c, L * x, L * y, L * .035, L * .018, x * 9); }, { high: .1 }),
 ];
 
 /* ---------- the herd ---------- */
 
-const H = (id, name, note, o) => ({ id, name, note, place: 'hill', kind: 'beast', len: 58, speed: 1, flock: 1, nerve: 150, neck: .24, wool: 1, ...o });
+const H = (id, name, note, o) => ({ id, name, note, place: 'hill', kind: 'beast', len: 56, speed: 1, flock: 1, nerve: 150, voice: 1, ...o });
 export const HERD = [
-  H('biscuit', 'Biscuit', 'Follows whoever is in front, including the dog.', { coat: '#d9a066', shade: '#b97e45', face: '#e9c396' }),
-  H('oatmilk', 'Oat Milk', 'Has never once been in a hurry.', { coat: '#fbf3e3', shade: '#ddcdb2', face: '#e8d5b8', speed: .8 }),
-  H('burnttoast', 'Burnt Toast', 'Forgotten about for a minute, and it shows.', { coat: '#4b3a35', shade: '#2e2320', face: '#7b6358' }),
-  H('domino', 'Domino', 'If this one goes, they all go.', { coat: '#fff', shade: '#d6dcdf', face: '#fff', spots: '#2c2f38', flock: 1.7 }),
-  H('mayor', 'The Mayor', 'Will not be rushed by a dog.', { coat: '#a9672f', shade: '#7e471c', face: '#dba673', len: 72, neck: .32, speed: .72, nerve: 100 }),
-  H('gerald', 'Gerald', 'A goose. Applied for the position and was accepted.', { coat: '#fff', shade: '#d3dde2', face: '#fff', len: 40, goose: 1, speed: 1.45, flock: .2, nerve: 185 }),
-  H('nope', 'Nope', 'A goat. Goes left when you mean right.', { coat: '#c9ccc6', shade: '#94998f', face: '#5a5a56', len: 50, horns: 1, wool: .35, contrary: 1, flock: .3, speed: 1.2 }),
-  H('cloud', 'Lost Cloud', 'A sheep, on closer inspection.', { coat: '#f7fafb', shade: '#cfd9de', face: '#32343c', len: 50, neck: .06, wool: 1.5 }),
-  H('nap', 'Nap', 'Asleep. Try a bark.', { coat: '#b9a3c4', shade: '#927a9f', face: '#dccfe2', sleepy: 1, speed: .9 }),
-  H('sprint', 'Sprint', 'A tortoise. The name was somebody\'s idea of a joke.', { coat: '#7c8f4a', shade: '#55672c', face: '#b3b87a', len: 42, shell: 1, speed: .42, nerve: 120, flock: .2 }),
+  H('mayor', 'The Mayor', 'Will not be rushed by a dog.', { build: 'alpaca', coat: '#b87440', face: '#ecc194', len: 68, speed: .75, nerve: 110, voice: .7 }),
+  H('gerald', 'Gerald', 'A goose. Applied for the position and was accepted.', { build: 'goose', coat: '#ffffff', shade: '#cfd8f0', len: 50, speed: 1.4, flock: .2, nerve: 180, voice: 1.3 }),
+  H('yuzu', 'Bath Time', 'Balances an orange. Will not discuss how.', { build: 'capybara', coat: '#b98053', face: '#9a6440', len: 60, speed: .7, nerve: 110, voice: .6 }),
+  H('fringe', 'Fringe', 'Has not seen where it is going since April.', { build: 'cow', coat: '#d9793a', face: '#f0b98a', len: 64, speed: .8, voice: .5 }),
+  H('formal', 'Black Tie', 'Dressed for something. Nobody has told it what.', { build: 'penguin', coat: '#2f3a63', face: '#ffffff', len: 50, speed: .9, voice: 1.5 }),
+  H('overtime', 'Overtime', 'A bee. Has decided to walk today.', { build: 'bee', coat: '#ffcf33', face: '#ffcf33', len: 50, speed: 1.2, flock: .5, voice: 1.8 }),
+  H('majesty', 'His Majesty', 'Found the crown. Kept the crown.', { build: 'frog', coat: '#62c462', face: '#d8f5b0', len: 50, speed: 1.1, flock: .4, voice: .8 }),
+  H('pincushion', 'Pincushion', 'Gives very careful hugs.', { build: 'hedgehog', coat: '#7a5a58', face: '#ffdcb8', len: 46, speed: .9, voice: 1.7 }),
+  H('truffle', 'Truffle', 'A pig with wings. They are for show.', { build: 'pig', coat: '#ffa8bd', face: '#ff8aa6', len: 54, voice: .9 }),
+  H('cloud', 'Lost Cloud', 'A sheep, on closer inspection.', { build: 'sheep', coat: '#ffffff', shade: '#cdd6f2', face: '#3c3a55', len: 54, voice: 1.1 }),
+  H('nap', 'Nap', 'Asleep. Try a bark.', { build: 'cat', coat: '#b79be0', face: '#efe2ff', sleepy: 1, len: 52, speed: .9, voice: 1.4 }),
+  H('sprint', 'Sprint', 'A tortoise. The name was somebody\'s idea of a joke.', { build: 'tortoise', coat: '#4fa565', face: '#c9dd7f', len: 52, speed: .45, nerve: 125, flock: .2, voice: .6 }),
 ];
-/** Stands upright with its feet at y = .36 L. `face` runs from -1 (left) to 1 (right). */
-export function drawBeast(c, sp, t, L, { walk = 0, face = 1, asleep = false, happy = false } = {}) {
-  const stride = Math.sin(t * 11) * walk, hop = asleep ? 0 : Math.abs(Math.sin(t * 11)) * walk * .045 * L, breathe = 1 + Math.sin(t * (asleep ? 1.5 : 2.3)) * (asleep ? .03 : .012);
-  const legCol = sp.leg ?? sp.shade, flip = Math.abs(face) < .16 ? .16 * (Math.sign(face) || 1) : face;
-  const leg = (x, k, far) => { c.fillStyle = far ? sp.shade : legCol; c.beginPath(); c.roundRect(L * x + stride * k * L * .06 - L * .042, L * .14, L * .084, L * .22 - Math.max(0, stride * k) * L * .06, L * .04); c.fill(); };
-  const eye = (x, y, r = .026) => {
-    if (asleep || happy) { c.strokeStyle = '#2a2430'; c.lineWidth = L * .017; c.lineCap = 'round'; c.beginPath(); c.arc(L * x, L * (y + (asleep ? -.008 : .012)), L * r, asleep ? .25 : Math.PI + .25, asleep ? Math.PI - .25 : TAU - .25); c.stroke(); return; }
-    const shut = (t * .37 + sp.name.length * .13) % 1 > .965 ? .15 : 1; c.fillStyle = '#2a2430'; blob(c, L * x, L * y, L * r, L * r * 1.15 * shut); c.fillStyle = '#fff'; if (shut === 1) blob(c, L * (x + .009), L * (y - .012), L * r * .36, L * r * .36);
-  };
-  const cheek = (x, y) => { c.fillStyle = 'rgba(255,120,130,.42)'; blob(c, L * x, L * y, L * .032, L * .021); };
-  const fluff = (x, y, rx, ry, n, bump, col) => { c.fillStyle = col; blob(c, L * x, L * y, L * rx, L * ry); for (let i = 0; i < n; i++) { const a = i / n * TAU + .2; blob(c, L * (x + Math.cos(a) * rx * .86), L * (y + Math.sin(a) * ry * .84), L * bump, L * bump); } };
-  c.save(); c.scale(flip, 1); c.translate(0, -hop);
-  if (sp.goose) {
-    c.strokeStyle = '#f08a35'; c.lineWidth = L * .05; c.lineCap = 'round'; for (const k of [-1, 1]) { const x = -.05 + k * .06 + stride * k * .09; c.beginPath(); c.moveTo(L * (-.05 + k * .05), L * .16); c.lineTo(L * x, L * .34); c.lineTo(L * (x + .07), L * .35); c.stroke(); }
-    c.fillStyle = sp.coat; blob(c, -L * .06, L * .05, L * .31, L * .2, -.08); poly(c, [[-L * .3, -L * .06], [-L * .47, -L * .1], [-L * .3, L * .12]]);
-    c.strokeStyle = sp.coat; c.lineWidth = L * .135; c.beginPath(); c.moveTo(L * .15, L * .02); c.quadraticCurveTo(L * .29, -L * .12, L * .21, -L * .36); c.stroke(); c.fillStyle = sp.coat; blob(c, L * .23, -L * .39, L * .125, L * .115);
-    c.fillStyle = '#f08a35'; c.beginPath(); c.moveTo(L * .33, -L * .44); c.quadraticCurveTo(L * .5, -L * .4, L * .49, -L * .355); c.quadraticCurveTo(L * .4, -L * .33, L * .32, -L * .345); c.fill();
-    c.fillStyle = sp.shade; c.beginPath(); c.moveTo(L * .09, -L * .02); c.quadraticCurveTo(-L * .02, L * .2, -L * .32, L * .06); c.quadraticCurveTo(-L * .12, -L * .1, L * .09, -L * .02); c.fill();
-    c.fillStyle = '#4a86c5'; c.beginPath(); c.roundRect(L * .165, -L * .25, L * .135, L * .06, L * .025); c.fill(); eye(.265, -.415); cheek(.24, -.36); return c.restore();
+
+const INK = '#2a2140';
+function eyes(s, o, t, { asleep, happy, seed = 0, wide = .5, up = .16, size = .034, white } = {}) {
+  const shut = !asleep && !happy && (t * .31 + seed) % 1 > .965;
+  for (const k of [-1, 1]) {
+    const n = [.84, k * wide, up];
+    if (asleep || happy || shut) { const d = asleep || shut ? -1 : 1; s.line(o, [-1, -.5, 0, .5, 1].map(q => [.84, k * wide + q * .19, up + d * (1 - q * q) * .13]), .02, white ? '#fff' : INK); continue; }
+    if (white) s.mark(o, n, size * 1.55, size * 1.7, '#fff');
+    s.mark(o, n, size, size * 1.25, INK); s.mark(o, [.84, k * wide + .06, up + .13], size * .36, size * .36, '#fff');
   }
-  if (sp.shell) {
-    c.fillStyle = sp.face; for (const [x, k] of [[-.22, 1], [.17, -1]]) { c.beginPath(); c.roundRect(L * (x - .065) + stride * k * L * .05, L * .16, L * .13, L * .2, L * .06); c.fill(); }
-    poly(c, [[-L * .34, L * .17], [-L * .47, L * .25], [-L * .32, L * .26]]); c.strokeStyle = sp.face; c.lineCap = 'round'; c.lineWidth = L * .14; c.beginPath(); c.moveTo(L * .24, L * .16); c.lineTo(L * .37, L * .03); c.stroke(); blob(c, L * .4, -L * .01, L * .135, L * .125);
-    c.fillStyle = sp.shade; c.beginPath(); c.ellipse(-L * .03, L * .2, L * .37, L * .39, 0, Math.PI, TAU); c.quadraticCurveTo(L * .32, L * .27, -L * .03, L * .27); c.quadraticCurveTo(-L * .38, L * .27, -L * .4, L * .2); c.fill();
-    c.fillStyle = sp.coat; for (const [x, y, rx, ry] of [[-.03, -.05, .115, .085], [-.22, .06, .085, .075], [.16, .06, .085, .075], [-.03, .125, .1, .06]]) blob(c, L * x, L * y, L * rx, L * ry);
-    eye(.44, -.03, .028); cheek(.4, .035); c.strokeStyle = '#6a6a38'; c.lineWidth = L * .014; c.beginPath(); c.arc(L * .475, L * .02, L * .03, .3, 1.7); c.stroke(); return c.restore();
-  }
-  const low = asleep ? .13 : 0, sheep = sp.id === 'cloud', goat = sp.horns, tall = goat || sheep ? 0 : sp.neck * .9;
-  if (!asleep) { leg(-.2, -1, 1); leg(.11, 1, 1); leg(-.12, 1); leg(.18, -1); }
-  c.save(); c.translate(0, L * low); c.scale(1, breathe);
-  fluff(-.36, .0, .06, .06, 5, .035, sp.shade); c.translate(0, L * .012); fluff(-.02, .05, sheep ? .33 : .3, sheep ? .235 : .19, 13, goat ? .045 : .085, sp.shade); c.translate(0, -L * .03); fluff(-.02, .035, sheep ? .31 : .28, sheep ? .215 : .17, 13, goat ? .045 : .08, sp.coat);
-  if (sp.spots) { c.fillStyle = sp.spots; for (const [x, y, rx, ry] of [[-.2, -.03, .085, .065], [.01, .1, .07, .05], [-.03, -.1, .05, .035], [-.27, .12, .045, .04]]) blob(c, L * x, L * y, L * rx, L * ry, .3); }
-  if (sp.id === 'mayor') { c.fillStyle = '#cf3f4a'; c.beginPath(); c.moveTo(-L * .16, -L * .19); c.lineTo(L * .06, -L * .19); c.lineTo(L * .08, L * .1); c.lineTo(-L * .18, L * .1); c.fill(); c.fillStyle = '#ffd35a'; c.fillRect(-L * .18, L * .065, L * .26, L * .035); }
-  c.restore();
-  const hx = sheep ? .27 : .24, hy = asleep ? .1 : (goat ? -.2 : sheep ? -.1 : -.25) - tall * .55, nod = asleep ? Math.sin(t * 1.5) * .008 : Math.sin(t * 1.9 + sp.name.length) * .008 + stride * .012;
-  if (!sheep) { c.strokeStyle = sp.coat; c.lineCap = 'round'; c.lineWidth = L * (goat ? .15 : .19); c.beginPath(); c.moveTo(L * .17, L * (.02 + low)); c.quadraticCurveTo(L * .25, L * (hy + .2), L * (hx - .02), L * (hy + .05)); c.stroke(); }
-  if (sp.id === 'mayor') { c.strokeStyle = '#ffd35a'; c.lineWidth = L * .025; c.beginPath(); c.arc(L * .225, -L * .13, L * .1, .2, 2.7); c.stroke(); blob(c, L * .25, -L * .03, 0, 0); c.fillStyle = '#ffd35a'; blob(c, L * .25, -L * .025, L * .034, L * .034); }
-  c.save(); c.translate(L * hx, L * (hy + nod));
-  if (goat) { c.strokeStyle = '#d7c19a'; c.lineWidth = L * .045; for (const x of [-.055, .02]) { c.beginPath(); c.moveTo(L * x, -L * .1); c.quadraticCurveTo(L * (x - .01), -L * .22, L * (x - .09), -L * .24); c.stroke(); } }
-  const ear = (x, rot, col) => { c.save(); c.translate(L * x, -L * .1); c.rotate(rot + Math.sin(t * 2.6 + x * 20) * .06); c.fillStyle = col; blob(c, 0, -L * .06, L * .036, L * .082); c.fillStyle = 'rgba(255,150,150,.5)'; blob(c, 0, -L * .055, L * .016, L * .05); c.restore(); };
-  if (goat || sheep) { c.save(); c.translate(-L * .1, L * .08); ear(0, -1.9, sp.face); c.restore(); } else { ear(-.075, -.28, sp.shade); ear(.045, .16, sp.coat); }
-  c.fillStyle = goat || sheep ? sp.face : sp.coat; blob(c, 0, 0, L * .15, L * .145); c.fillStyle = sp.face; blob(c, L * .075, L * .035, L * .1, L * .08);
-  if (goat) { c.fillStyle = sp.coat; poly(c, [[L * .05, L * .09], [L * .13, L * .09], [L * .075, L * .21]]); }
-  if (!goat) fluff(sheep ? -.05 : -.02, -.125, .075, .045, 7, .04, sp.coat);
-  const dark = sp.id === 'cloud' || goat; if (dark && !asleep && !happy) { c.fillStyle = '#fff'; blob(c, L * .045, -L * .022, L * .043, L * .045); } eye(.05, -.02, .028); if (goat && !happy) { c.fillStyle = sp.face; c.fillRect(L * .0, -L * .072, L * .095, L * .034); }
-  cheek(.02, .045); c.fillStyle = dark ? '#f0a0a8' : '#5a3a3a'; blob(c, L * .145, L * .018, L * .02, L * .014); c.strokeStyle = dark ? 'rgba(255,255,255,.55)' : 'rgba(70,40,40,.6)'; c.lineWidth = L * .013; c.beginPath(); c.arc(L * .125, L * .045, L * .024, .3, 2.5); c.stroke();
-  c.restore(); c.restore();
 }
-/** A border collie, drawn the same way as the herd. */
-export function drawDog(c, t, L, run, face = 1) {
-  const s = Math.sin(t * 15) * run, hop = Math.abs(s) * L * .06, dark = '#30343f', flip = Math.abs(face) < .16 ? .16 * (Math.sign(face) || 1) : face;
-  c.save(); c.scale(flip, 1); c.translate(0, -hop);
-  const leg = (x, k, col) => { c.save(); c.translate(L * x, L * .1); c.rotate(-s * k * .7); c.fillStyle = col; c.beginPath(); c.roundRect(-L * .045, 0, L * .09, L * .26, L * .045); c.fill(); c.restore(); };
-  leg(-.23, -1, '#1f222a'); leg(.13, 1, '#d5dade');
-  c.save(); c.translate(-L * .3, -L * .02); c.rotate(-.5 + Math.sin(t * 10) * .28); c.fillStyle = dark; blob(c, -L * .15, 0, L * .18, L * .068); c.fillStyle = '#fff'; blob(c, -L * .27, 0, L * .065, L * .048); c.restore();
-  c.fillStyle = dark; blob(c, -L * .06, L * .03, L * .31, L * .16, -.05); c.fillStyle = '#fff'; blob(c, L * .15, L * .055, L * .12, L * .145); leg(-.16, 1, dark); leg(.19, -1, '#fff');
-  c.save(); c.translate(L * .25, -L * .17 + s * L * .015); c.fillStyle = '#1f222a'; blob(c, -L * .11, -L * .1, L * .055, L * .1, -.5); c.fillStyle = dark; blob(c, 0, 0, L * .175, L * .165); c.fillStyle = '#fff'; blob(c, L * .06, -L * .075, L * .034, L * .1, .1); blob(c, L * .11, L * .05, L * .12, L * .085);
-  c.fillStyle = dark; blob(c, L * .03, -L * .155, L * .05, L * .085, .45); c.fillStyle = '#fff'; blob(c, L * .035, -L * .012, L * .036, L * .038); c.fillStyle = '#1b1d24'; blob(c, L * .042, -L * .01, L * .027, L * .031); c.fillStyle = '#fff'; blob(c, L * .051, -L * .021, L * .01, L * .01);
-  c.fillStyle = '#1b1d24'; blob(c, L * .215, L * .015, L * .032, L * .025); c.fillStyle = 'rgba(255,120,130,.45)'; blob(c, L * .035, L * .065, L * .032, L * .02); c.fillStyle = '#ff7f8c'; blob(c, L * .15, L * .125, L * .03, L * .042); c.restore();
-  c.strokeStyle = '#ef5a45'; c.lineWidth = L * .05; c.lineCap = 'round'; c.beginPath(); c.arc(L * .19, -L * .1, L * .15, .75, 2.0); c.stroke(); c.fillStyle = '#ffd35a'; blob(c, L * .225, L * .06, L * .028, L * .028); c.restore();
+const cheeks = (s, o, y = .72, z = -.12) => { for (const k of [-1, 1]) s.mark(o, [.68, k * y, z], .034, .022, '#ff8fa3'); };
+const smile = (s, o, z = -.42, w = .2, col = INK) => s.line(o, [-1, -.5, 0, .5, 1].map(q => [.9, q * w, z + q * q * .12]), .016, col);
+
+/** Feet stand at y = .36 L. `yaw` is the way it walks (0 is right, a quarter turn is towards us); `look` turns the head. */
+export function drawBeast(c, sp, t, L, { walk = 0, yaw = .7, look = 0, asleep = false, happy = false, flat } = {}) {
+  const s = new Solid(L, yaw), g = Math.sin(t * 11), hop = asleep ? 0 : Math.abs(g) * walk * .05 + (happy ? Math.abs(Math.sin(t * 6 + sp.name.length)) * .12 : 0), puff = 1 + Math.sin(t * (asleep ? 1.6 : 2.4)) * (asleep ? .03 : .012);
+  const coat = s.group('body', sp.coat, sp.shade), col = (n, c1, lift = 0, sh) => s.group(n, c1, sh, lift), o = { asleep, happy, seed: sp.name.length * .13 }, nod = asleep ? .3 : Math.sin(t * 1.7 + sp.name.length) * .05, low = asleep ? -.1 : 0;
+  const legs = (x, y, z, r, c1, foot) => { if (asleep) return; [[x, y, 1], [x, -y, -1], [-x, y, -1], [-x, -y, 1]].forEach(([a, b, k], i) => { const q = g * k * walk, n = col('leg' + i, c1); s.limb(n, [a, b, z], [a + q * .09, b, r + Math.max(0, q) * .07], r); if (foot) { const f = col('foot' + i, foot, .02); s.ball(f, a + q * .09 + .01, b, r * .7 + Math.max(0, q) * .07, r * 1.05, .7); } }); };
+  const head = (x, z, r, nm = 'head', c1 = sp.coat, sh = sp.shade) => { s.joint(x, 0, z + low, look, nod); return s.ball(col(nm, c1, .12, sh), 0, 0, 0, r); };
+  const squash = (1 - Math.abs(g)) * walk * .07 + (happy ? (1 - Math.abs(Math.sin(t * 6 + sp.name.length))) * .09 : 0);
+  c.save(); c.translate(0, L * (.36 - hop)); c.scale(1 + squash, 1 - squash);
+  ({
+    alpaca() {
+      legs(.13, .08, .22, .047, sp.coat, '#7a4a28');
+      for (const [x, y, z, r] of [[-.13, 0, .36, .17], [.04, 0, .37, .18], [-.05, .08, .32, .16], [-.05, -.08, .32, .16], [.13, 0, .36, .13], [-.27, 0, .43, .07]]) s.ball(coat, x, y, z + low, r * puff);
+      const rug = col('rug', '#e8435a', .06), hem = col('hem', '#ffd34f', .07); for (let i = -4; i <= 4; i++) { const a = i / 4 * 1.25; s.ball(Math.abs(i) === 4 ? hem : rug, -.06, Math.sin(a) * .215, .36 + low + Math.cos(a) * .185, .062); }
+      s.limb(col('neck', sp.coat, .05), [.15, 0, .42 + low], [.22, 0, .74 + low], .092, .078); s.band('chain', [.19, 0, .57 + low], [.2, 0, 1], .098, .028, '#ffd34f', .16);
+      const h = head(.24, .82, .115); s.ball(h.g, -.02, .05, .1, .06); s.ball(h.g, -.02, -.05, .1, .06); s.ball(h.g, .03, 0, .12, .06);
+      for (const k of [-1, 1]) s.limb(col('ear' + k, sp.coat, .1), [-.04, k * .07, .1], [-.05, k * .1, .22], .03, .018);
+      const m = s.ball(col('snout', sp.face, .17), .085, 0, -.03, .07); eyes(s, h, t, { ...o, up: .2, wide: .62 }); s.mark(m, [.9, 0, .35], .022, .015, INK); smile(s, m, -.3, .4); cheeks(s, h, .85);
+    },
+    sheep() {
+      legs(.12, .09, .2, .042, sp.face);
+      for (let i = 0; i < 11; i++) { const a = i * 2.4, z = (i / 10) * 1.5 - .6, r = Math.sqrt(Math.max(0, 1 - z * z * .6)); s.ball(coat, -.04 + Math.cos(a) * r * .14, Math.sin(a) * r * .12, .34 + low + z * .12, .125 * puff); } s.ball(coat, -.04, 0, .34 + low, .2);
+      const h = head(.2, .44, .115, 'head', sp.face, null); const wig = col('wig', sp.coat, .15, sp.shade); for (const [x, y] of [[-.02, 0], [0, .06], [0, -.06], [.04, 0]]) s.ball(wig, x, y, .1, .058);
+      for (const k of [-1, 1]) s.limb(col('ear' + k, sp.face, .1), [-.01, k * .09, .02], [-.03, k * .18, -.02], .034, .024); eyes(s, h, t, { ...o, white: 1 }); smile(s, h, -.4, .2, '#fff'); cheeks(s, h);
+    },
+    cow() {
+      legs(.15, .1, .2, .052, sp.coat, '#7c3f22');
+      s.ball(coat, -.13, 0, .35 + low, .19 * puff); s.ball(coat, .06, 0, .36 + low, .2 * puff); s.limb(col('tail', sp.coat), [-.3, 0, .42 + low], [-.37, Math.sin(t * 2) * .06, .2 + low], .018); s.ball(col('tuft', '#a94f1f'), -.37, Math.sin(t * 2) * .06, .17 + low, .04);
+      const h = head(.23, .53, .14), m = s.ball(col('snout', sp.face, .14), .1, 0, -.055, .092, .8); for (const k of [-1, 1]) { s.mark(m, [.9, k * .35, .25], .013, .018, '#8a4a3a'); const n = col('horn' + k, '#fff0cf', .1); s.limb(n, [0, k * .1, .09], [0, k * .22, .12], .03, .026); s.limb(n, [0, k * .22, .12], [.02, k * .27, .24], .026, .012); s.limb(col('ear' + k, sp.coat, .08), [-.02, k * .12, .03], [-.03, k * .21, -.01], .035, .022); }
+      const hair = col('hair', '#ee9450', .22); for (const y of [-.085, -.03, .03, .085]) s.limb(hair, [.03, y * .7, .13], [.14 - Math.abs(y) * .4, y * 1.15 + Math.sin(t * 2 + y * 9) * .006, -.01 - Math.abs(y) * .3], .036, .022); smile(s, m, -.35, .3); cheeks(s, h, .95, -.3);
+    },
+    capybara() {
+      legs(.15, .09, .16, .05, sp.coat, sp.face); s.ball(coat, -.14, 0, .29 + low, .19 * puff); s.ball(coat, .04, 0, .29 + low, .19 * puff); s.limb(coat, [.05, 0, .32 + low], [.17, 0, .42 + low], .15, .12);
+      const h = head(.22, .47, .125); s.limb(h.g, [0, 0, -.01], [.12, 0, -.03], .115, .095); const m = s.ball(col('nose', sp.face, .15), .17, 0, -.02, .078, .95); for (const k of [-1, 1]) { s.ball(col('ear' + k, sp.face, .1), -.05, k * .085, .1, .034); s.mark(m, [.95, k * .3, .3], .013, .017, INK); }
+      const lid = !asleep && !happy; for (const k of [-1, 1]) { const n = q => [.62, k * .78 + q * .16, .36]; if (lid) { s.mark(h, n(0), .03, .03, INK); s.line(h, [n(-1.3), n(0), n(1.3)].map(v => [v[0], v[1], .52]), .026, sp.face); } else s.line(h, [-1, 0, 1].map(q => [.62, k * .78 + q * .16, .36 + (q ? 0 : happy ? .12 : -.12)]), .018, INK); } smile(s, m, -.35, .35); cheeks(s, h, 1, -.1);
+      const f = s.ball(col('fruit', '#ff9d2e', .3), -.01, 0, .185 + Math.sin(t * 2) * .003, .072); s.limb(col('leaf', '#46b05c', .32), [-.01, 0, .25], [.04, .04, .275], .018, .01); s.mark(f, [.3, -.6, .9], .015, .015, '#ffd08a');
+    },
+    pig() {
+      legs(.13, .09, .16, .045, sp.coat, '#d9607f'); s.ball(coat, -.07, 0, .31 + low, .21 * puff); s.ball(coat, .06, 0, .31 + low, .19 * puff);
+      const curl = col('tail', sp.face); for (let i = 0; i < 8; i++) s.ball(curl, -.28 - i * .008, Math.sin(i * 1.1) * .03, .36 + low + Math.cos(i * 1.1) * .03, .015);
+      const flap = Math.sin(t * (walk > .3 ? 18 : 3)) * .12; for (const k of [-1, 1]) { const w = col('wing' + k, '#ffffff', .05, '#d3dcf7'); for (let i = 0; i < 3; i++) s.limb(w, [-.02, k * .16, .42 + low], [-.12 - i * .035, k * (.27 - i * .02), .56 - i * .065 + flap + low], .034, .03); }
+      const h = head(.2, .43, .14); const m = s.ball(col('snout', sp.face, .15), .125, 0, -.015, .06, .85); for (const k of [-1, 1]) { s.mark(m, [.95, k * .36, .05], .012, .018, '#b8446a'); s.limb(col('ear' + k, sp.face, .1), [-.02, k * .08, .1], [.03, k * .12, .19], .042, .014); } eyes(s, h, t, { ...o, up: .28, wide: .55 }); smile(s, h, -.42, .22); cheeks(s, h, .8, -.15);
+    },
+    cat() {
+      legs(.13, .07, .18, .042, sp.coat, sp.face); s.ball(coat, -.1, 0, .28 + low, .16 * puff); s.ball(coat, .05, 0, .29 + low, .16 * puff); const w = Math.sin(t * 1.8) * .08; const tail = col('tail', sp.coat); if (asleep) for (let i = 0; i < 9; i++) { const a = 2.7 - i * .24; s.ball(tail, -.02 + Math.cos(a) * .27, Math.sin(a) * .23, .07, .045); } else { s.limb(tail, [-.23, 0, .3], [-.36, w * .5, .42], .04); s.limb(tail, [-.36, w * .5, .42], [-.33, w, .6], .04, .035); }
+      const h = head(.19, asleep ? .36 : .46, .15); for (const k of [-1, 1]) { s.limb(col('ear' + k, sp.coat, .1), [0, k * .085, .09], [.01, k * .115, .2], .052, .012); s.line(h, [[.75, k * .7, -.12], [.6, k * 1.1, -.08]], .008, INK); } const m = s.ball(col('snout', sp.face, .14), .105, 0, -.04, .062, .75); s.mark(m, [.9, 0, .55], .017, .012, '#ff7f9b'); eyes(s, h, t, { ...o, up: .18, wide: .55, size: .036 }); smile(s, m, -.25, .45); cheeks(s, h, .85, -.18);
+    },
+    hedgehog() {
+      legs(.09, .08, .1, .035, sp.face); const spike = col('spike', '#a9807a', -.02); for (let i = 0; i < 34; i++) { const a = i * 2.4, z = i / 34, r = Math.sqrt(1 - z * z), n = [Math.cos(a) * r - .22, Math.sin(a) * r, z]; if (n[0] > .5) continue; s.limb(i % 3 ? spike : coat, [n[0] * .17 - .03, n[1] * .17, .2 + z * .17], [n[0] * .25 - .05, n[1] * .25, .21 + z * .25], .03, .006); } s.ball(coat, -.04, 0, .22 + low * .5, .205 * puff);
+      const h = head(.13, .21, .125, 'head', sp.face, null); s.limb(h.g, [.05, 0, -.02], [.15, 0, -.03], .07, .035); s.ball(col('nose', INK, .2), .185, 0, -.02, .028); for (const k of [-1, 1]) s.ball(col('ear' + k, '#e8a98a', .08), -.02, k * .1, .09, .037); eyes(s, h, t, { ...o, up: .25, wide: .55 }); cheeks(s, h, .85, -.1);
+    },
+    frog() {
+      const j = Math.abs(g) * walk; if (!asleep) for (const k of [-1, 1]) { const n = col('leg' + k, sp.coat, -.01); s.ball(n, -.1, k * .17, .12, .1, .9); s.limb(n, [-.08, k * .22, .035], [.08 - j * .16, k * .25, .03], .04); s.limb(col('arm' + k, sp.coat, .05), [.1, k * .12, .18], [.17, k * .14, .035], .036); }
+      s.ball(coat, -.02, 0, .2, .2 * puff, .95); const b = s.ball(col('bib', sp.face, .05), .065, 0, .16, .145, .95); s.joint(.02, 0, .33, look, nod); const h = s.ball(col('head', sp.coat, .12), 0, 0, 0, .185, .78);
+      for (const k of [-1, 1]) { const e = s.ball(col('eye' + k, sp.coat, .2), .05, k * .1, .125, .066); if (asleep || happy) s.line(e, [[.9, -.5, .1], [.9, 0, happy ? .5 : -.2], [.9, .5, .1]], .018, INK); else { s.mark(e, [.95, k * .1, .15], .05, .05, '#fff'); s.mark(e, [.97, 0, .15], .029, .034, INK); s.mark(e, [.95, .15, .4], .011, .011, '#fff'); } } smile(s, h, -.12, .6); cheeks(s, h, .8, -.05);
+      const cr = col('crown', '#ffd034', .24); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; s.ball(cr, -.03 + Math.cos(a) * .07, Math.sin(a) * .07, .165, .022); if (i % 2 === 0) s.limb(cr, [-.03 + Math.cos(a) * .07, Math.sin(a) * .07, .17], [-.03 + Math.cos(a) * .085, Math.sin(a) * .085, .245], .018, .01); } void b;
+    },
+    penguin() {
+      const wad = g * walk * .06; for (const k of [-1, 1]) s.limb(col('foot' + k, '#ff9a3c'), [.02 + g * k * walk * .06, k * .08, .03], [.13 + g * k * walk * .06, k * .1, .025], .04);
+      s.ball(coat, -.02, wad * .3, .24, .19 * puff, 1.1); s.ball(coat, -.02, wad * .6, .4, .16); s.ball(col('bib', sp.face, .05), .06, wad * .4, .25, .15, 1.15); for (const k of [-1, 1]) s.limb(col('wing' + k, sp.coat, .06), [0, k * .17, .4], [-.03, k * (.25 + Math.abs(g) * walk * .08), .2 + Math.abs(g) * walk * .06], .05, .03);
+      const h = head(.0, .57, .155); s.ball(col('mask', sp.face, .15), .055, .05, -.02, .105); s.ball(col('mask', sp.face, .15), .055, -.05, -.02, .105); s.limb(col('beak', '#ff9a3c', .22), [.14, 0, -.03], [.21, 0, -.045], .036, .012); const f = { x: .045, y: 0, z: -.01, r: .125, flat: 1, g: col('mask', sp.face, .15) }; eyes(s, f, t, { ...o, up: .2, wide: .5 }); cheeks(s, f, .75, -.12); void h; s.root();
+      const tie = col('tie', '#ff4d6d', .14), y = wad * .5; s.ball(tie, .18, y, .425, .022); for (const k of [-1, 1]) s.limb(tie, [.18, y, .425], [.17, y + k * .07, .43], .014, .034);
+    },
+    bee() {
+      const hov = .06 + Math.sin(t * 3) * .015; for (const k of [-1, 1]) for (const x of [-.1, .02, .13]) s.limb(col('leg' + k + x, INK), [x, k * .1, .16], [x + g * k * walk * .04, k * .14, .03], .018);
+      s.ball(coat, -.02, 0, .26 + hov * .4, .2 * puff); s.ball(coat, -.12, 0, .26 + hov * .4, .17); const st = [.2, .18]; [-.04, -.17].forEach((x, i) => s.band('stripe' + i, [x, 0, .26 + hov * .4], [1, 0, 0], st[i], .062, INK, .03)); s.limb(col('sting', INK), [-.28, 0, .26 + hov * .4], [-.34, 0, .27 + hov * .4], .022, .006);
+      const b = Math.sin(t * (walk > .2 ? 40 : 9)) * .07; for (const k of [-1, 1]) { const w = col('wing' + k, '#dff4ff', .3, '#b4d2ff'); s.limb(w, [-.02, k * .05, .44 + hov * .4], [-.08, k * .22, .58 + b], .04, .085); }
+      const h = head(.17, .3, .14, 'head', '#ffdb5c', null); for (const k of [-1, 1]) { const n = col('horn' + k, INK, .1); s.limb(n, [.03, k * .05, .12], [.08, k * .08 + Math.sin(t * 3 + k) * .01, .22], .012); s.ball(n, .085, k * .08 + Math.sin(t * 3 + k) * .01, .23, .026); } eyes(s, h, t, { ...o, size: .038 }); smile(s, h, -.35, .22); cheeks(s, h, .8, -.12);
+    },
+    goose() {
+      for (const k of [-1, 1]) { const q = g * k * walk * .1, n = col('leg' + k, '#ff9a3c'); s.limb(n, [-.03, k * .07, .16], [-.02 + q, k * .07, .025], .022); s.limb(n, [-.02 + q, k * .07, .025], [.07 + q, k * .08, .02], .034, .042); }
+      s.ball(coat, -.02, 0, .27, .17 * puff); s.ball(coat, -.14, 0, .28, .14); s.limb(coat, [-.2, 0, .3], [-.34, 0, .4], .09, .02); for (const k of [-1, 1]) s.limb(col('wing' + k, '#eef2ff', .03, '#c4cef0'), [.03, k * .15, .31], [-.21, k * .13, .33], .075, .03);
+      s.limb(col('neck', sp.coat, .06, sp.shade), [.09, 0, .3], [.15, 0, .6], .078, .062); s.band('scarf', [.137, 0, .5], [.2, 0, 1], .075, .058, '#3f8df0', .1); const h = head(.17, .67, .105); s.limb(col('beak', '#ff9a3c', .16), [.08, 0, -.015], [.19, 0, -.035], .046, .03); eyes(s, h, t, { ...o, up: .3, wide: .62, size: .03 }); cheeks(s, h, .9, -.15);
+      const brow = happy || asleep ? 0 : 1; if (brow) for (const k of [-1, 1]) s.line(h, [[.75, k * .85, .75], [.88, k * .4, .58]], .018, INK);
+    },
+    tortoise() {
+      if (!asleep) [[.17, 1], [.17, -1], [-.17, 1], [-.17, -1]].forEach(([x, k], i) => { const q = Math.sin(t * 6 + i * 2) * walk; s.limb(col('leg' + i, sp.face), [x, k * .15, .12], [x + q * .05, k * .19, .045], .056); });
+      s.ball(col('rim', '#e0b060', 0), -.02, 0, .15, .265, .35); const d = s.ball(col('shell', sp.coat, .05), -.02, 0, .17, .235, .95); for (const n of [[0, 0, 1], [.75, 0, .6], [-.75, 0, .6], [.1, .85, .5], [.1, -.85, .5], [-.55, .7, .25], [-.55, -.7, .25], [.65, .7, .22], [.65, -.7, .22]]) s.mark(d, n, .062, .062, '#83cf7a');
+      s.limb(col('neck', sp.face, .02), [.2, 0, .17], [.28, 0, .27], .06); const h = head(.32, .33, .115, 'head', sp.face, null); eyes(s, h, t, { ...o, up: .2, wide: .58 }); smile(s, h, -.35, .28); cheeks(s, h, .85, -.12); const b = col('band', '#ff5a5f', .2); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; s.ball(b, Math.cos(a) * .1, Math.sin(a) * .1, .062, .017); }
+    },
+  })[sp.build]();
+  if (flat) for (const q of s.groups.values()) { q.col = q.shade = flat; q.marks.length = 0; }
+  s.draw(c); c.restore();
+}
+
+/** A border collie. */
+export function drawDog(c, t, L, run, yaw = 0, look = 0) {
+  const s = new Solid(L, yaw), g = Math.sin(t * 15) * run, dark = '#343a5c', col = (n, k, lift = 0, sh) => s.group(n, k, sh, lift), bob = Math.abs(g) * .05, white = '#ffffff', ws = '#cdd6f2';
+  c.save(); c.translate(0, L * .36);
+  [[.13, .08, 1, white], [.13, -.08, -1, white], [-.17, .08, -1, dark], [-.17, -.08, 1, dark]].forEach(([x, y, k, q], i) => { const m = g * k; s.limb(col('leg' + i, q, 0, q === white ? ws : undefined), [x, y, .22 + bob], [x + m * .13, y, .04 + Math.max(0, m) * .06], .046); s.ball(col('paw' + i, white, .02, ws), x + m * .13 + .012, y, .04 + Math.max(0, m) * .06, .05, .75); });
+  const body = col('body', dark); s.ball(body, -.15, 0, .3 + bob, .15); s.ball(body, 0, 0, .32 + bob, .16); s.ball(col('chest', white, .02, ws), .12, 0, .3 + bob, .145);
+  const w = Math.sin(t * 9) * (.1 + run * .05); s.limb(col('tail', dark), [-.27, 0, .34 + bob], [-.42, w, .48 + bob], .045, .06); s.ball(col('tip', white, .02, ws), -.47, w * 1.25, .53 + bob, .055);
+  s.limb(col('neck', white, .04, ws), [.12, 0, .36 + bob], [.2, 0, .5 + bob], .1, .09); s.band('collar', [.165, 0, .44 + bob], [.45, 0, 1], .102, .042, '#ff5a5f', .1); s.ball(col('tag', '#ffd034', .16), .27, 0, .385 + bob, .028);
+  s.joint(.23, 0, .6 + bob, look, Math.sin(t * 2) * .03); const h = s.ball(col('head', dark, .14), 0, 0, 0, .165); const m = s.ball(col('snout', white, .18, ws), .135, 0, -.045, .082, .85); s.ball(m.g, .075, 0, -.06, .085); s.ball(col('nose', INK, .24), .215, 0, -.02, .03);
+  s.limb(col('blaze', white, .16, ws), [.13, 0, .09], [.05, 0, .15], .026, .02); for (const k of [-1, 1]) { const e = col('ear' + k, '#272b48', .13); s.limb(e, [-.02, k * .1, .12], [-.03, k * .15, .22 - g * .02], .05, .032); s.limb(e, [-.03, k * .15, .22 - g * .02], [.05, k * .175, .19 - g * .03], .03, .018); }
+  const f = { ...h, r: .168 }; eyes(s, f, t, { wide: .62, up: .36, size: .034, white: 1, seed: .4 }); cheeks(s, f, .9, -.16); s.limb(col('tongue', '#ff7f9b', .2), [.17, 0, -.1], [.19, .01, -.155 - Math.abs(Math.sin(t * 7)) * .012], .026); s.draw(c); c.restore();
+}
+
+/** The angler: a capybara in a straw hat, sitting at the end of a dock and facing up the lake. */
+export function drawAngler(c, t, L, yaw, look, pull) {
+  const s = new Solid(L, yaw), col = (n, k, lift = 0) => s.group(n, k, undefined, lift), lean = -pull * .07; s.ball(col('body', '#b98053'), 0, 0, .2, .2); s.ball(col('body', '#b98053'), .01 + lean * .5, 0, .33, .165); s.ball(col('vest', '#ff6b57', .02), .0 + lean * .4, 0, .27, .19);
+  for (const k of [-1, 1]) { s.limb(col('leg' + k, '#9a6440'), [.1, k * .12, .08], [.25, k * .13, .05], .062); s.limb(col('arm' + k, '#b98053', .08), [.05 + lean, k * .15, .34], [.24 + lean * 1.5, k * .03, .32], .048); }
+  s.joint(.04 + lean, 0, .53, look, 0); const h = s.ball(col('head', '#b98053', .12), 0, 0, 0, .135); s.limb(h.g, [0, 0, 0], [.12, 0, -.02], .12, .095); const m = s.ball(col('nose', '#9a6440', .16), .17, 0, 0, .075); for (const k of [-1, 1]) { s.mark(h, [.62, k * .78, .3], .028, .034, INK); s.mark(m, [.95, k * .3, .3], .012, .016, INK); s.ball(col('ear' + k, '#9a6440', .1), -.06, k * .11, .07, .034); } smile(s, m, -.35, .35);
+  s.ball(col('brim', '#ffd98a', .3), -.02, 0, .1, .23, .16); s.ball(col('ribbon', '#ff5a5f', .33), -.02, 0, .135, .13, .5); s.ball(col('crown', '#ffd98a', .36), -.02, 0, .175, .122, .7); s.draw(c);
 }
 
 /* ---------- star shapes: points in a unit box, then the lines between them ---------- */
@@ -242,12 +319,12 @@ export function drawShape(c, sp, L, alpha = 1) {
 
 export const ALL = [...FISH, ...THINGS, ...BOATS, ...HERD, ...SHAPES];
 
-/** Draws any entry centred on the origin, L units long. */
-export function drawItem(c, it, t, L, flat) {
-  if (it.kind === 'fish') drawFish(c, it, t, L, { flat, effort: .7 });
-  else if (it.kind === 'beast') drawBeast(c, it, t, L, { asleep: it.sleepy });
+/** Draws any entry centred on the origin, about L units long. Solid things turn slowly on the spot. */
+export function drawItem(c, it, t, L, turn = true) {
+  if (it.kind === 'fish') drawFish(c, it, t, L, { effort: .7 });
+  else if (it.kind === 'beast') drawBeast(c, it, t, L, { asleep: it.sleepy, yaw: turn ? .75 + Math.sin(t * .7) * .75 : .75 });
   else if (it.kind === 'shape') drawShape(c, it, L * .8);
-  else it.paint(c, L);
+  else { const a = turn ? Math.sin(t * .6) * .7 - .35 : -.35; c.save(); c.translate(0, L * (it.rise ? .14 : .06)); if (it.kind === 'boat') drawBoat(c, it, L, a); else drawStack(c, it, L, it.paint, { a, high: it.high ?? .12, tilt: .8 }); c.restore(); }
 }
 export const cm = L => L < 100 ? `${Math.round(L)} cm` : `${(L / 100).toFixed(2)} m`;
 export { lerp };
