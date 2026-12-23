@@ -22,9 +22,9 @@ body { color: var(--ink); line-height: 1.45; -webkit-tap-highlight-color: transp
 
 /* --- playing --- */
 .play { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
-#ground, html, a, button { cursor: url(../cursor.svg) 19 5, pointer; }
-html:active, a:active, button:active { cursor: url(../cursor-press.svg) 19 5, pointer; }
-#play { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+html, a, button { cursor: url(../cursor.svg) 5 5, pointer; }
+html:active, a:active, button:active { cursor: url(../cursor-press.svg) 5 5, pointer; }
+#ground, #play { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #play { touch-action: none; outline: none; }
 #play:focus-visible { outline: none; box-shadow: none; }
 .keys #play:focus-visible { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 6px var(--paper); }

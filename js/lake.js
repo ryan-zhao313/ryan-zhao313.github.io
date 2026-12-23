@@ -17,6 +17,19 @@ function newFish(w) {
   return { sp, size, L: clamp(28 + size * 1.02, 34, w.tall ? 165 : 230), seed: Math.floor(Math.random() * 1e6), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, wary: 0, t: Math.random() * 20, fade: 0 };
 }
 const nose = g => g.sp ? { x: g.x + Math.cos(g.a) * g.L * .47, y: g.y + Math.sin(g.a) * g.L * .47 } : g;
+/** The heading closest to `want` with no pad, fish, shore or boat ahead. */
+function clearWay(w, f, want) {
+  const depth = w.landAt(f.x, f.y), open = a => [.4, 1].every(k => {
+    const far = k * (60 + f.L * .5), x = f.x + Math.cos(a) * far, y = f.y + Math.sin(a) * far, land = w.landAt(x, y);
+    if (x < 0 || y < 0 || x > w.W || y > w.H || land > -.14 && land > depth - .03 * k) return false;
+    if (Math.hypot((x - boat.x) / 150, (y - boat.y) / 110) < Math.min(1, Math.hypot((f.x - boat.x) / 150, (f.y - boat.y) / 110))) return false;
+    const past = (p, room) => { const d = Math.hypot(x - p.x, y - p.y); return d > room || d > Math.hypot(f.x - p.x, f.y - p.y) + far * .4; };
+    return pads.every(p => past(p, f.L * .42 + p.r + 6)) && fish.every(p => p === f || past(p, (f.L + p.L) * .45));
+  });
+  const lean = f.turn < 0 ? -1 : 1;
+  for (const o of [0, .4, .8, 1.2, 1.7, 2.3, 3]) for (const s of [lean, -lean]) if (open(want + o * s)) return want + o * s;
+  return Math.atan2(w.H / 2 - f.y, w.W / 2 - f.x);
+}
 /** Throws up water, bubbles or stars. */
 function burst(x, y, n, kind, power = 1) {
   if (calm) return;
@@ -106,11 +119,10 @@ const scene = {
       if (f === guest) { const dx = float.x - f.x, dy = float.y - f.y, d = Math.hypot(dx, dy) - f.L * .5; want = Math.atan2(dy, dx); speed = d < 7 ? 0 : clamp(d * 2, 25, 170) * clamp(Math.cos(angleTo(f.a, want)), .12, 1); }
       else {
         f.turn = (f.turn + (Math.random() - .5) * dt * 3) * (1 - dt * .9); want = f.a + f.turn; if (f.gaze > 0) { f.gaze -= dt; f.turn = 0; want = Math.atan2(float.y - f.y, float.x - f.x); speed *= .35; } if (f.sp.jerk) speed *= Math.sin(f.t * 5) > .3 ? 2.4 : .3;
-        const ax = f.x + Math.cos(f.a) * (60 + f.L * .5), ay = f.y + Math.sin(f.a) * (60 + f.L * .5);
-        if (w.landAt(ax, ay) > -.14 || ax < 0 || ay < 0 || ax > w.W || ay > w.H) want = Math.atan2(w.H * .5 - f.y, w.W / 2 - f.x); else if (Math.hypot((ax - boat.x) / 150, (ay - boat.y) / 110) < 1) want = Math.atan2(f.y - boat.y, f.x - boat.x);
+        want = clearWay(w, f, want);
       }
       f.a += clamp(angleTo(f.a, want), -1, 1) * dt * (f === guest ? 6 : f.gaze > 0 ? 4 : 2.2); f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
-      if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { f.x += dx / d * 40 * dt; f.y += dy / d * 40 * dt; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.8; } }
+      if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { f.x += dx / d * 40 * dt; f.y += dy / d * 40 * dt; } }
       if (f !== guest) for (const o of fish) if (o !== f) { const dx = f.x - o.x, dy = f.y - o.y, d = Math.hypot(dx, dy) || 1, room = (f.L + o.L) * .5 + 8; if (d < room) { const k = Math.min(1, (room - d) / 30) * 46 * dt; f.x += dx / d * k; f.y += dy / d * k; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.4; } }
       const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt; if (w.landAt(nx, ny) < -.05 - f.L / 1100 || f === guest) { f.x = clamp(nx, 4, w.W - 4); f.y = clamp(ny, 4, w.H - 4); } else { const [gx, gy] = w.uphill(f.x, f.y); f.x -= gx * 30 * dt; f.y -= gy * 30 * dt; }
     }
@@ -173,4 +185,4 @@ function drawBoat(w, back, rod) {
   c.restore();
 }
 stage('lake', scene);
-window.game.debug = () => ({ mode, near: !!guest?.near, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, wary: f.wary })), caught: (caught?.sp ?? caught?.junk)?.id });
+window.game.debug = () => ({ mode, near: !!guest?.near, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, wary: f.wary, L: f.L, id: f.sp.id })), pads: pads.map(p => ({ x: p.x, y: p.y, r: p.r })), caught: (caught?.sp ?? caught?.junk)?.id });
