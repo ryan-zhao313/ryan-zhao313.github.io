@@ -43,8 +43,17 @@ export function getDay() {
   const weather = r.pick(['clear', 'clear', 'rain', 'mist', 'petals']);
   return { seed, time, weather, words: `${TIME_WORDS[time]}, ${WEATHER_WORDS[weather]}` };
 }
+const root = document.documentElement, skyOf = name => PALETTES[name === 'stars' ? 'night' : getDay().time].mid;
+const keepSky = sky => { try { sessionStorage.setItem('pib-curtain', sky); } catch { /* the next page falls back to the water */ } };
+/** Fades to the colour of the next page, which opens from that same colour once it has something to show. */
+function travel(sky, go) {
+  keepSky(sky); root.style.setProperty('--curtain', sky); root.dataset.curtain = 'shut'; sound.leave();
+  // A busy page can start the fade late, so leave when it ends and not after a fixed time.
+  const late = setTimeout(go, 1200); root.addEventListener('animationend', e => { if (e.animationName === 'curtain') { clearTimeout(late); go(); } });
+}
+export const arrive = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (root.dataset.curtain === 'held') root.dataset.curtain = 'open'; }));
 export function newDay(time) {
-  if (document.documentElement.dataset.curtain === 'shut') return;
+  if (root.dataset.curtain === 'shut') return;
   const before = getDay();
   let seed, r, next;
   do {
@@ -55,9 +64,7 @@ export function newDay(time) {
   store.set('sessionStorage', 'pib-day', seed);
   const url = new URL(location.href);
   url.searchParams.delete('day');
-  const root = document.documentElement, go = () => location.replace(url), sky = PALETTES[time ?? next].mid;
-  try { sessionStorage.setItem('pib-curtain', sky); } catch { return go(); }
-  root.style.setProperty('--curtain', sky); root.dataset.curtain = 'shut'; sound.leave(); setTimeout(go, 480);
+  travel(PALETTES[time ?? next].mid, () => location.replace(url));
 }
 
 export const book = {
@@ -348,22 +355,30 @@ export function stage(name, scene) {
   addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(resize, 120); });
   resize();
   scene.start(world);
-  requestAnimationFrame(now => { last = now; tick(now); requestAnimationFrame(() => { if (document.documentElement.dataset.curtain) document.documentElement.dataset.curtain = 'open'; }); });
+  requestAnimationFrame(now => { last = now; tick(now); arrive(); });
   window.game = { world, scene, advance, freeze(v = true) { if (stopped && !v) { stopped = false; requestAnimationFrame(tick); } stopped = v; } };
   return world;
 }
 
 const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn'], ['book', 'Book']];
 
+/** Moves the dark highlight to one tab. */
+function here(name) { for (const a of document.querySelectorAll('#places a')) if (a.dataset.place === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
 export function buildNav(name) {
   const ahead = document.createElement('script'); ahead.type = 'speculationrules'; ahead.textContent = '{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}'; document.head.append(ahead);
+  keepSky(skyOf(name));
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); if (a.getAttribute('aria-current') || root.dataset.curtain === 'shut') return;
+    const to = a.pathname.split('/').pop().replace('.html', ''); here(to); travel(skyOf(to), () => { location.href = a.href; });
+  });
   const nav = document.getElementById('places');
   if (!nav) return;
   for (const [id, label] of PLACES) {
     const a = document.createElement('a'); a.href = `${id}.html`; a.textContent = label;
-    if (id === name) { a.setAttribute('aria-current', 'page'); a.prepend(document.createElement('i')); }
-    nav.append(a);
+    a.dataset.place = id; a.prepend(document.createElement('i')); nav.append(a);
   }
+  here(name); addEventListener('pageshow', e => { if (e.persisted) here(name); });
 }
 
 export function soundButton() {
@@ -379,5 +394,5 @@ function buildControls(name, day, scene) {
   d.addEventListener('click', () => newDay(scene.time));
   box.append(soundButton(), d); buildCursorPicker(box);
   const words = document.getElementById('weather');
-  if (words) words.textContent = scene.words ?? day.words;
+  if (words) { const [when, ...rest] = (scene.words ?? day.words).split(','), more = document.createElement('span'); more.textContent = `,${rest.join(',')}`; words.append(when, more); }
 }

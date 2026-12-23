@@ -1,9 +1,7 @@
-/* Runs before the first paint, so a new day starts behind the same colour the old one faded to. */
+/* Runs before the first paint: every page starts behind the colour the last one faded to, and opens once it is drawn. */
 (() => {
-  const root = document.documentElement; let sky = null;
-  try { sky = sessionStorage.getItem('pib-curtain'); sessionStorage.removeItem('pib-curtain'); } catch { /* private mode */ }
-  if (sky) { root.style.setProperty('--curtain', sky); root.dataset.curtain = 'held'; setTimeout(() => { root.dataset.curtain = 'open'; }, 2500); }
-  const still = e => { if (root.dataset.curtain === 'shut' || root.dataset.curtain === 'held') e.viewTransition?.skipTransition(); };
-  addEventListener('pageswap', still); addEventListener('pagereveal', still);
-  addEventListener('pageshow', e => { if (e.persisted) delete root.dataset.curtain; });
+  const root = document.documentElement;
+  try { const sky = sessionStorage.getItem('pib-curtain'); if (sky) root.style.setProperty('--curtain', sky); } catch { /* starts from the water colour */ }
+  root.dataset.curtain = 'held'; setTimeout(() => { if (root.dataset.curtain === 'held') root.dataset.curtain = 'open'; }, 2500);
+  addEventListener('pageshow', e => { if (e.persisted) root.dataset.curtain = 'open'; });
 })();
