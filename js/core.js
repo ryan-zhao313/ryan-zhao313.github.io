@@ -262,7 +262,7 @@ export function stage(name, scene) {
     const q = rng(day.seed * 41 + name.length), many = scene.trees ?? 16; world.trees = [];
     for (let i = 0; i < many * 30 && world.trees.length < many; i++) {
       const x = q.range(.01, .99) * world.W, y = q.range(.04, 1.03) * world.H, size = q.range(60, 104) * (world.tall ? .9 : 1);
-      if (world.landAt(x, y) < .2 || world.landAt(x, y + 14) < .12 || world.trees.some(o => Math.hypot(o.x - x, (o.y - y) * 1.5) < 62) || !(scene.treeAt?.(x, y, world) ?? true)) continue;
+      if (world.landAt(x, y) < .2 || world.landAt(x, y + 14) < .12 || world.trees.some(o => Math.hypot(o.x - x, (o.y - y) * 1.3) < 88) || !(scene.treeAt?.(x, y, world) ?? true)) continue;
       world.trees.push({ x, y, L: size, kind: q.pick(['round', 'round', 'tall', 'pine', 'bush']), tone: q.int(0, 2), t: q.range(0, 9), lean: 0, v: 0 });
     }
     world.trees.sort((m, n) => m.y - n.y);

@@ -7,7 +7,7 @@ let letters = [], isles = [], links = [], hot = -1, over = null;
 
 const scene = {
   trees: 16,
-  treeAt: (x, y, w) => isles.some(k => { const d = Math.hypot(x - k.x, y - k.y) / k.R; return d < 1 && y < k.y + k.R * .45 && (k.i !== 1 || d > .62); }),
+  treeAt: (x, y, w) => isles.some(k => { const d = Math.hypot(x - k.x, y - k.y) / k.R; return d < 1 && y < k.y + k.R * .45 && (k.i !== 1 || d > .8); }),
   shape(w) {
     const R = w.tall ? Math.min(w.W * .205, w.H * .115) : Math.min(w.W * .125, w.H * .2);
     const at = w.tall ? [[.28, .5], [.72, .62], [.3, .77]] : [[.135, .56], [.5, .7], [.865, .56]];
@@ -32,7 +32,7 @@ const scene = {
   },
   start(w) {
     links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
-    const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 90)).slice(0, 4), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
+    const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 85)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
     scene.layout(w);
   },
   resized(w) { scene.layout(w); },
@@ -45,15 +45,15 @@ const scene = {
   },
   draw(w, dt) {
     const c = w.ctx, pal = w.pal, t = w.t;
-    for (const f of w.cast.roam) { f.t += dt; f.a += Math.sin(f.t * .4 + f.seed) * dt * .5; f.x = (f.x + Math.cos(f.a) * 26 * dt + w.W) % w.W; f.y = (f.y + Math.sin(f.a) * 26 * dt + w.H) % w.H; if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-w.landAt(f.x, f.y) * 4 - .4); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, 60, { seed: f.seed }); c.restore(); }
+    for (const f of w.cast.roam) { f.t += dt; f.a += Math.sin(f.t * .4 + f.seed) * dt * .5; f.x = (f.x + Math.cos(f.a) * 26 * dt + w.W) % w.W; f.y = (f.y + Math.sin(f.a) * 26 * dt + w.H) % w.H; if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-w.landAt(f.x, f.y) * 4 - .4) * clamp((letters.reduce((m, l) => Math.min(m, Math.hypot(l.hx - f.x, l.hy - f.y) - l.r), 1e4) - 50) / 60); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, clamp(30 + f.sp.size[1] * .6, 36, 130), { seed: f.seed }); c.restore(); }
     isles.forEach((k, i) => {
       const s = k.R / 170, go = hot === i ? 1 : 0; k.lift = lerp(k.lift ?? 0, go, Math.min(1, dt * 7)); k.t = (k.t ?? 0) + dt * (1 + k.lift * 1.7);
       if (hot === i && !calm && Math.random() < dt * 5) { const a = Math.random() * TAU; w.splash(k.x + Math.cos(a) * k.R * 1.12, k.y + Math.sin(a) * k.R * 1.12, 18, .8); }
       c.save(); c.translate(k.x, k.y);
-      if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * (.3 + j * .05) * (j % 2 ? 1 : -1) + j * 1.6, r = k.R * (.17 + j * .075); c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + (j % 2 ? TAU / 4 : -TAU / 4)); drawFish(c, sp, k.t, 58 * s, { seed: j }); c.restore(); });
+      if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * .35 + j * TAU / 3, r = k.R * .27; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + TAU / 4); drawFish(c, sp, k.t, 62 * s, { seed: j }); c.restore(); });
       if (i === 1) {
-        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .1 + j * 1.55, r = k.R * (.36 + .12 * Math.sin(j * 2.4)); return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .85, face: clamp(-Math.sin(a) * 5, -1, 1), L: sp.len * 1.3 * s }; });
-        const a = k.t * .5; crew.push({ x: Math.cos(a) * k.R * .68, y: Math.sin(a) * k.R * .6, face: clamp(-Math.sin(a) * 5, -1, 1), L: 68 * s });
+        const crew = w.cast.herd.map((sp, j) => { const a = k.t * .12 + j * TAU / 5, r = k.R * .47; return { sp, x: Math.cos(a) * r, y: Math.sin(a) * r * .9, face: clamp(-Math.sin(a) * 5, -1, 1), L: sp.len * 1.15 * s }; });
+        const a = k.t * .12 + 4 * TAU / 5; crew.push({ x: Math.cos(a) * k.R * .47, y: Math.sin(a) * k.R * .47 * .9, face: clamp(-Math.sin(a) * 5, -1, 1), L: 62 * s });
         for (const o of crew.sort((p, q) => p.y - q.y)) { c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, k.t, o.L, { walk: .4, face: o.face }); else drawDog(c, k.t * .7, o.L, .8, o.face); c.restore(); }
       }
       if (i === 2) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }

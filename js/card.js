@@ -1,4 +1,4 @@
-import { drawItem, drawFish } from './creatures.js';
+import { drawItem, drawFish, fitFish } from './creatures.js';
 
 let raf = 0, last = null;
 const el = () => document.getElementById('card');
@@ -17,8 +17,8 @@ export function showCard(item, { fresh, size, seed, action, done }) {
   const c = pic.getContext('2d'), t0 = performance.now(); last = item;
   const loop = now => {
     if (box.hidden || last !== item) return;
-    const t = (now - t0) / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 640, 300); c.translate(item.kind === 'fish' ? 345 : 320, 150); c.rotate(-.06 + Math.sin(t) * .02);
-    if (item.kind === 'fish') drawFish(c, item, t, item.girth > .3 ? 300 : 440, { effort: .8, seed }); else drawItem(c, item, t, 270);
+    const t = (now - t0) / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 640, 300); c.translate(320, 150); c.rotate(-.06 + Math.sin(t) * .02);
+    if (item.kind === 'fish') drawFish(c, item, t, fitFish(item, 470, 270), { effort: .8 }); else drawItem(c, item, t, 270);
     raf = requestAnimationFrame(loop);
   };
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);

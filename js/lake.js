@@ -9,12 +9,12 @@ let fish = [], pads = [], mode = 'idle', guest = null, pulled = 0, bite = 0, cau
 const inLake = (w, x, y) => w.landAt(x, y) < -.09 && Math.hypot((x - boat.x) / 125, (y - boat.y + 14) / 80) > 1;
 function pickSpecies(w) {
   const out = FISH.filter(f => (!f.when || f.when.includes(w.day.time)) && (!f.weather || f.weather.includes(w.day.weather)) && Math.random() < (f.rare ?? 1));
-  const special = out.filter(f => f.when || f.weather); if (special.length && Math.random() < .25) return special[Math.floor(Math.random() * special.length)];
+  const special = out.filter(f => (f.when || f.weather) && !fish.some(o => o.sp === f)); if (special.length && Math.random() < .25) return special[Math.floor(Math.random() * special.length)];
   const fresh = out.filter(f => f !== last && !fish.some(o => o.sp === f)), list = fresh.length ? fresh : out; return list[Math.floor(Math.random() * list.length)];
 }
 function newFish(w) {
-  const sp = pickSpecies(w), size = lerp(...sp.size, Math.random() ** 1.6), at = w.spot(-1, -.25, (x, y) => Math.hypot(x - boat.x, y - boat.y) > 170);
-  return { sp, size, L: clamp(24 + size * .74, 32, 150), seed: Math.floor(Math.random() * 1e6), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, wary: 0, t: Math.random() * 20, fade: 0 };
+  const sp = pickSpecies(w), size = lerp(...sp.size, Math.random() ** 1.6), at = w.spot(-1, -.25, (x, y) => Math.hypot(x - boat.x, y - boat.y) > 190 && fish.every(o => Math.hypot(o.x - x, o.y - y) > 60 + o.L * .5));
+  return { sp, size, L: clamp(28 + size * 1.02, 34, w.tall ? 165 : 230), seed: Math.floor(Math.random() * 1e6), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, wary: 0, t: Math.random() * 20, fade: 0 };
 }
 const drop = () => { if (guest?.sp) { guest.wary = 4; guest.v = 90; } guest = null; pulled = 0; mode = 'wait'; float.still = 0; };
 /** Where the line would land after holding this long: out from the boat towards the pointer, stopping there or at the shore. */
@@ -32,7 +32,7 @@ function next(w) {
 
 const scene = {
   trees: 22,
-  treeAt: (x, y, w) => y < w.H * .55 || Math.abs(x - boat.x) > 60,
+  treeAt: (x, y, w) => y < 70 || w.landAt(x, y - 80) > .1,
   shape(w, r) { boat.x = w.W / 2; boat.y = w.H * (w.tall ? .58 : .62); w.isles = Array.from({ length: w.tall ? 0 : r.int(0, 1) }, () => ({ x: r() < .5 ? r.range(.22, .32) : r.range(.68, .78), y: r.range(.3, .5), r: r.range(60, 95) })); },
   land(x, y, w, n) {
     const e = Math.min(x, w.W - x, (y + 10) * 1.1, (w.H - y + 20) * 1.1) / Math.min(w.W, w.H);
@@ -42,7 +42,7 @@ const scene = {
   },
   start(w) {
     fish = []; for (let i = 0; i < (w.tall ? 8 : 11); i++) { const f = newFish(w); f.fade = 1; fish.push(f); }
-    pads = Array.from({ length: 5 }, () => w.spot(-.3, -.12)).flatMap(p => Array.from({ length: w.r.int(1, 3) }, () => ({ x: p.x + w.r.range(-50, 50), y: p.y + w.r.range(-36, 36), r: w.r.range(14, 26), a: w.r.range(0, TAU), bloom: w.r() < .4 }))).filter(p => w.landAt(p.x, p.y) < -.08 && Math.hypot(p.x - boat.x, p.y - boat.y) > 150);
+    pads = Array.from({ length: 5 }, () => w.spot(-.2, -.1)).flatMap(p => Array.from({ length: w.r.int(1, 3) }, () => ({ x: p.x + w.r.range(-50, 50), y: p.y + w.r.range(-36, 36), r: w.r.range(14, 26), a: w.r.range(0, TAU), bloom: w.r() < .4 }))).filter((p, i, all) => w.landAt(p.x, p.y) < -.08 && all.slice(0, i).every(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.3) > o.r + p.r + 4) && Math.hypot(p.x - boat.x, p.y - boat.y) > 150);
     w.hint('Point at a fish and hold to throw your line. Let go to drop it.');
   },
   resized(w, kx, ky) { for (const o of [...fish, ...pads]) { o.x *= kx; o.y *= ky; } if (mode !== 'show') { drop(); mode = 'idle'; } },
@@ -71,7 +71,7 @@ const scene = {
     else if (mode === 'reel') {
       const before = pulled; pulled = P.down ? pulled + dt / clamp(.9 + guest.size / 80, 1, 2.6) : Math.max(0, pulled - dt * .1); tug = lerp(tug, P.down ? 1 : 0, dt * 8);
       if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.pick(Math.floor(pulled * 8), .055); w.splash(guest.x, guest.y, 22); }
-      if (guest.hx === undefined) { guest.hx = guest.x; guest.hy = guest.y; const a = Math.atan2(guest.y - boat.y + 14, guest.x - boat.x); guest.tx = boat.x + Math.cos(a) * 135; guest.ty = boat.y - 14 + Math.sin(a) * 88; }
+      if (guest.hx === undefined) { guest.hx = guest.x; guest.hy = guest.y; const a = Math.atan2(guest.y - boat.y + 14, guest.x - boat.x); guest.tx = boat.x + Math.cos(a) * (135 + guest.L * .3); guest.ty = boat.y - 14 + Math.sin(a) * ((a < 0 ? 140 : 88) + guest.L * .3); }
       const k = smooth(0, 1, pulled) * .9, wig = Math.sin(w.t * 9) * 12 * (1 - pulled); guest.x = lerp(guest.hx, guest.tx, k) + wig; guest.y = lerp(guest.hy, guest.ty, k);
       if (guest.sp) { guest.a += angleTo(guest.a, Math.atan2(guest.hy - boat.y, guest.hx - boat.x) + Math.PI + Math.sin(w.t * 9) * .3) * Math.min(1, dt * 9); guest.v = 120; } float.x = guest.x; float.y = guest.y;
       if (!P.down && pulled > .02) w.hint('Hold to keep pulling. It won\'t get away.');
@@ -94,7 +94,9 @@ const scene = {
         if (w.landAt(ax, ay) > -.14 || ax < 0 || ay < 0 || ax > w.W || ay > w.H) want = Math.atan2(w.H * .5 - f.y, w.W / 2 - f.x); else if (Math.hypot((ax - boat.x) / 150, (ay - boat.y) / 110) < 1) want = Math.atan2(f.y - boat.y, f.x - boat.x);
       }
       f.a += clamp(angleTo(f.a, want), -1, 1) * dt * (f === guest ? 6 : 2.2); f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
-      const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt; if (w.landAt(nx, ny) < -.05 || f === guest) { f.x = clamp(nx, 4, w.W - 4); f.y = clamp(ny, 4, w.H - 4); } else { const [gx, gy] = w.uphill(f.x, f.y); f.x -= gx * 30 * dt; f.y -= gy * 30 * dt; }
+      if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { f.x += dx / d * 40 * dt; f.y += dy / d * 40 * dt; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.8; } }
+      if (f !== guest) for (const o of fish) if (o !== f) { const dx = f.x - o.x, dy = f.y - o.y, d = Math.hypot(dx, dy) || 1, room = (f.L + o.L) * .5 + 8; if (d < room) { const k = Math.min(1, (room - d) / 30) * 46 * dt; f.x += dx / d * k; f.y += dy / d * k; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.4; } }
+      const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt; if (w.landAt(nx, ny) < -.05 - f.L / 1100 || f === guest) { f.x = clamp(nx, 4, w.W - 4); f.y = clamp(ny, 4, w.H - 4); } else { const [gx, gy] = w.uphill(f.x, f.y); f.x -= gx * 30 * dt; f.y -= gy * 30 * dt; }
     }
     if (fish.length < 8 && Math.random() < dt * .3) fish.push(newFish(w));
   },
@@ -102,16 +104,17 @@ const scene = {
     const c = w.ctx, pal = w.pal;
     for (const f of fish) {
       const deep = smooth(-.15, -.8, w.landAt(f.x, f.y)), near = f === guest ? .3 : 0, effort = .6 + f.v / 110;
-      c.save(); c.globalAlpha = f.fade * .24; c.translate(f.x + 7, f.y + 15); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { flat: '#10206e', effort, seed: f.seed }); c.restore();
-      c.save(); c.globalAlpha = f.fade * clamp(.92 - deep * .3 + near); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { effort, seed: f.seed }); c.restore();
+      c.save(); c.globalAlpha = f.fade * .2; c.translate(f.x + 2, f.y + 5 + f.L * .035); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { flat: '#10206e', effort, seed: f.seed }); c.restore();
+      c.save(); c.globalAlpha = f.fade * clamp(1 - deep * .16 + near); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, f.L, { effort, seed: f.seed }); c.restore();
     }
     if (guest?.junk && (mode === 'bite' || mode === 'reel')) { c.save(); c.translate(guest.x, guest.y); drawItem(c, guest.junk, w.t, 62); c.restore(); }
     for (const p of pads) {
       const leaf = (dy, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, dy / .72); c.arc(0, dy / .72, p.r, p.a + .25, p.a + TAU - .25); c.fill(); }; c.save(); c.translate(p.x, p.y); c.scale(1, .72); leaf(4, '#1f8a5b'); leaf(0, '#3fc073'); c.restore();
       if (p.bloom) { for (const [n, r, col] of [[6, 7.5, '#ff9cc0'], [5, 4.5, '#ffd3e3']]) for (let i = 0; i < n; i++) { const a = i / n * TAU + n; c.fillStyle = col; c.beginPath(); c.ellipse(p.x + Math.cos(a) * r, p.y - 5 + Math.sin(a) * r * .7 - (n === 5 ? 3 : 0), 6, 4.4, a, 0, TAU); c.fill(); } c.fillStyle = '#ffd034'; c.beginPath(); c.arc(p.x, p.y - 8, 3, 0, TAU); c.fill(); }
     }
-    const back = mode === 'aim' ? Math.min(1, reach / 420) : 0; drawBoat(w, back);
-    const ux = Math.cos(yaw), uy = Math.sin(yaw), hand = { x: boat.x + face * 16, y: boat.y - 24 }, T = { x: boat.x + ux * (62 - back * 74) + face * 10, y: boat.y - 84 + uy * 24 * (1 - back) + tug * 16 };
+    const back = mode === 'aim' ? Math.min(1, reach / 420) : 0;
+    const ux = Math.cos(yaw), uy = Math.sin(yaw), hand = { x: boat.x + face * 20, y: boat.y - 34 }, T = { x: boat.x + ux * (58 - back * 80) + face * 34, y: boat.y - 112 + uy * 22 * (1 - back) + tug * 16 };
+    drawBoat(w, back, () => { c.strokeStyle = '#8a4f36'; c.lineCap = 'round'; c.lineWidth = 5; c.beginPath(); c.moveTo(hand.x - boat.x, hand.y - boat.y); c.quadraticCurveTo((hand.x + T.x) / 2 - boat.x, (hand.y + T.y) / 2 - 7 - boat.y, T.x - boat.x, T.y - boat.y); c.stroke(); });
     if (mode === 'aim' && spot) {
       const sx = boat.x + face * 40, sy = boat.y - 70; c.fillStyle = '#fff'; for (let i = 1; i < 12; i++) { const k = i / 12, lift = Math.sin(k * Math.PI) * 46; c.globalAlpha = .35 + k * .6; c.beginPath(); c.arc(lerp(sx, spot.x, k), lerp(sy, spot.y, k) - lift, 3.6, 0, TAU); c.fill(); } c.globalAlpha = 1;
       const r = 20 + Math.sin(w.t * 9) * 2; c.lineWidth = 5; c.strokeStyle = '#fff'; c.beginPath(); c.ellipse(spot.x, spot.y, r, r * .74, 0, 0, TAU); c.stroke(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.ellipse(spot.x, spot.y, 7, 5.4, 0, 0, TAU); c.fill();
@@ -123,7 +126,6 @@ const scene = {
       else { c.fillStyle = pal.shade; c.beginPath(); c.ellipse(float.x + 3, float.y + 7, 11, 6, 0, 0, TAU); c.fill(); bobber(c, float.x, y); }
       if (mode === 'bite') { const age = 6 - bite, k = calm ? 1 : 1 + Math.exp(-age * 5) * Math.cos(age * 17) * .7 + Math.sin(w.t * 7) * .04; c.save(); c.translate(float.x, float.y - 26); c.scale(2 - k, k); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, 8); c.lineTo(9, -8); c.fill(); c.beginPath(); c.roundRect(-24, -56, 48, 50, 18); c.fill(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.roundRect(-5, -48, 10, 22, 5); c.fill(); c.beginPath(); c.arc(0, -17, 5, 0, TAU); c.fill(); c.restore(); }
     }
-    c.strokeStyle = '#8a4f36'; c.lineCap = 'round'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(hand.x, hand.y); c.quadraticCurveTo((hand.x + T.x) / 2, (hand.y + T.y) / 2 - 7, T.x, T.y); c.stroke();
   },
   glow(w) {
     if (w.day.time !== 'night') return; const c = w.ctx, x = boat.x + 76, y = boat.y - 46, g = c.createRadialGradient(x, y, 4, x, y, 230); g.addColorStop(0, 'rgba(255,214,120,.42)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 230, 0, TAU); c.fill(); c.fillStyle = '#fff0b0'; c.beginPath(); c.arc(x, y, 7, 0, TAU); c.fill();
@@ -131,12 +133,13 @@ const scene = {
 };
 function bobber(c, x, y, k = 1) { const r = 10 * k; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.arc(x, y, r, Math.PI, TAU); c.fill(); c.fillStyle = '#2a2140'; c.beginPath(); c.arc(x, y - r, 2.4, 0, TAU); c.fill(); }
 function ring(c, x, y, r, k) { c.lineCap = 'round'; c.lineWidth = 11; c.strokeStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#ffd034'; c.beginPath(); c.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * clamp(k, .015)); c.stroke(); }
-function drawBoat(w, back) {
+function drawBoat(w, back, rod) {
   const c = w.ctx, rock = calm ? 0 : Math.sin(w.t * 1.1), oval = (p, x, y, rx, ry, col) => { p.fillStyle = col; p.beginPath(); p.ellipse(x, y, rx, ry, 0, 0, TAU); p.fill(); };
   oval(c, boat.x + 6, boat.y + 20, 98, 24, w.pal.shade);
   c.save(); c.translate(boat.x, boat.y + rock * 1.5); c.rotate(rock * .012);
-  puffy(c, 110, p => { oval(p, 0, -12, 96, 25, '#fff6e2'); oval(p, 0, -11, 87, 19, '#9a5f3a'); oval(p, 0, -7, 82, 15, '#c98850'); p.fillStyle = '#e2a768'; for (const x of [-58, 44]) { p.beginPath(); p.roundRect(x, -23, 15, 28, 4); p.fill(); } }, .6);
-  c.save(); c.translate(-4, -44); c.rotate(-face * (tug * .07 + back * .06)); drawBeast(c, ANGLER, w.t, 106, { face, happy: mode === 'show' }); c.restore();
+  puffy(c, 110, p => { oval(p, 0, -12, 96, 25, '#fff6e2'); oval(p, 0, -11, 87, 19, '#9a5f3a'); oval(p, 0, -7, 82, 15, '#c98850'); }, .6);
+  if (rod) rod();
+  c.save(); c.translate(-4, -34); c.rotate(-face * (tug * .07 + back * .06)); drawBeast(c, ANGLER, w.t, 106, { face, happy: mode === 'show' }); c.restore();
   puffy(c, 110, p => {
     const hull = (top, col) => { p.fillStyle = col; p.beginPath(); p.moveTo(-96, -12 + top); p.quadraticCurveTo(-60, 14 + top * .9, 0, 14 + top * .9); p.quadraticCurveTo(60, 14 + top * .9, 96, -12 + top); p.quadraticCurveTo(84, 32, 44, 34); p.lineTo(-44, 34); p.quadraticCurveTo(-84, 32, -96, -12 + top); p.fill(); };
     p.save(); hull(0, '#fff6e2'); p.clip(); p.translate(0, 8); hull(0, '#1fa3a0'); p.translate(0, 12); hull(0, '#ff6b57'); p.restore();

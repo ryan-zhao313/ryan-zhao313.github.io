@@ -1,4 +1,4 @@
-import { ALL, drawItem, cm } from './creatures.js';
+import { ALL, drawItem, fitFish, cm } from './creatures.js';
 import { sound, book, buildNav, getDay, calm } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
@@ -29,8 +29,8 @@ function hintFor(i) {
   return { fish: i.rare ? 'Rarely seen.' : 'Somewhere in the lake.', thing: 'Somebody dropped it.', beast: 'Out on the hill.', shape: 'Fell out of the sky.' }[i.kind];
 }
 function paint(v) {
-  const c = v.pic.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 360, 220); c.translate(v.item.kind === 'fish' ? 192 : 180, 110); c.rotate(-.1);
-  const L = { fish: v.item.girth > .3 ? 190 : 270, thing: 170, beast: 190, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
+  const c = v.pic.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 360, 220); c.translate(180, 110); c.rotate(-.1);
+  const L = { fish: v.item.kind === 'fish' && fitFish(v.item, 270, 185), thing: 170, beast: 190, shape: 270 }[v.item.kind]; drawItem(c, v.item, v.t, L);
   if (!v.got) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ghost'); c.fillRect(0, 0, 360, 220); }
 }
 const eye = new IntersectionObserver(es => es.forEach(e => { const v = views.find(o => o.pic === e.target); if (v) v.seen = e.isIntersecting; }));

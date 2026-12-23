@@ -10,8 +10,8 @@ export function puffy(c, L, paint, k = 1) {
     b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, n, n); b.fillStyle = col; b.fillRect(0, 0, n, n); b.globalCompositeOperation = 'destination-out'; b.drawImage(A, 0, 0, n, n, dx * u, dy * u, n, n);
     a.globalCompositeOperation = 'source-atop'; a.drawImage(B, 0, 0, n, n, 0, 0, n, n);
   };
-  rim(-.012, -.034, `rgba(44,24,92,${.15 * k})`); rim(-.006, -.017, `rgba(44,24,92,${.13 * k})`); rim(.009, .02, `rgba(255,255,255,${.34 * k})`);
-  const g = a.createLinearGradient(0, R - u * .4, 0, R + u * .38); g.addColorStop(0, `rgba(255,255,255,${.16 * k})`); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(44,24,92,0)'); g.addColorStop(1, `rgba(44,24,92,${.17 * k})`);
+  rim(-.008, -.028, `rgba(44,24,92,${.16 * k})`);
+  const g = a.createLinearGradient(0, R - u * .4, 0, R + u * .38); g.addColorStop(0, `rgba(255,255,255,${.16 * k})`); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(44,24,92,0)'); g.addColorStop(1, `rgba(44,24,92,${.1 * k})`);
   a.fillStyle = g; a.fillRect(0, 0, n, n);
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(A, 0, 0, n, n, x - R, y - R, n, n); c.restore();
 }
