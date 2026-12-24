@@ -84,6 +84,8 @@ export class Band {
 }
 
 const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16, vol, o); b.glide(480 / big, 1050 / big, t + .07, .1, vol / 3, o); b.hiss(900, t, .22 * big, vol * .7, o); };
+/* How loud effects are on a phone, next to a computer. Grass steps are raised on their own, as a small speaker nearly loses them. */
+const PHONE = .75, coarse = matchMedia('(pointer: coarse)').matches;
 const BARKS = Object.keys(DOG_BARKS); let lastBark = -1;
 
 /* Every effect: how much it matters, how long it lasts, a trim measured so that all of one rank sound equally loud, then what it plays. */
@@ -91,7 +93,7 @@ export const FX = {
   bird: [0, .7, 0.43, (b, t, o) => { const f = 1350 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) b.glide(f * (1 + i * .05), f * 1.18, t + i * .16, .09, .1, o); }],
   owl: [0, .9, 0.30, (b, t, o) => { b.glide(330, 300, t, .2, .1, o); b.glide(330, 285, t + .32, .4, .1, o); }],
   voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => b.take(who, t, .0148, o, .1)],
-  step: [0, .1, 1, (b, t, o) => b.take('grass', t, .006, o, .3)],
+  step: [0, .1, 1, (b, t, o) => b.take('grass', t, coarse ? .0115 : .006, o, .3)],
   tap: [1, .08, 1.36, (b, t, o) => b.wood(430, t, .1, o)],
   hum: [1, .2, 0.56, (b, t, o, k = 0) => b.note(k, t, .1, o)],
   payout: [1, .14, 0.82, (b, t, o, k = 0) => { b.wood(520, t, .05, o); b.note(k, t, .07, o); }],
@@ -144,7 +146,7 @@ export const sound = {
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     const c = this.ctx = new Ctx(), band = this.band = new Band(c);
     // A phone's small speaker loses the bass of the tune but none of the effects, so they need to be softer there.
-    if (matchMedia('(pointer: coarse)').matches) band.fx.gain.value *= .45;
+    if (coarse) band.fx.gain.value *= PHONE;
     band.master.gain.value = 0; this.tune(true); setInterval(() => this.play(), 120); this.play();
     const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(this.day.time === 'night' ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
   },
