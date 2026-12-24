@@ -13,10 +13,10 @@
 <meta name="theme-color" content="#1590e2">
 <link rel="icon" href="icon.svg?2" type="image/svg+xml">
 <link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=54f7efba">
-<script src="js/curtain.js?v=54f7efba"></script>
-<script type="importmap">{"imports":{"./js/book.js":"./js/book.js?v=54f7efba","./js/calls.js":"./js/calls.js?v=54f7efba","./js/card.js":"./js/card.js?v=54f7efba","./js/core.js":"./js/core.js?v=54f7efba","./js/creatures.js":"./js/creatures.js?v=54f7efba","./js/cursor.js":"./js/cursor.js?v=54f7efba","./js/curtain.js":"./js/curtain.js?v=54f7efba","./js/fish.js":"./js/fish.js?v=54f7efba","./js/haptics.js":"./js/haptics.js?v=54f7efba","./js/hill.js":"./js/hill.js?v=54f7efba","./js/home.js":"./js/home.js?v=54f7efba","./js/lake.js":"./js/lake.js?v=54f7efba","./js/math.js":"./js/math.js?v=54f7efba","./js/music.js":"./js/music.js?v=54f7efba","./js/puffy.js":"./js/puffy.js?v=54f7efba","./js/scenery.js":"./js/scenery.js?v=54f7efba","./js/ships.js":"./js/ships.js?v=54f7efba","./js/sound.js":"./js/sound.js?v=54f7efba","./js/stars.js":"./js/stars.js?v=54f7efba","./js/water.js":"./js/water.js?v=54f7efba"}}</script>
-<script type="module" src="js/lake.js?v=54f7efba"></script>
+<link rel="stylesheet" href="css/site.css?v=5fc6c2df">
+<script src="js/curtain.js?v=5fc6c2df"></script>
+<script type="importmap">{"imports":{"./js/book.js":"./js/book.js?v=5fc6c2df","./js/calls.js":"./js/calls.js?v=5fc6c2df","./js/card.js":"./js/card.js?v=5fc6c2df","./js/core.js":"./js/core.js?v=5fc6c2df","./js/creatures.js":"./js/creatures.js?v=5fc6c2df","./js/cursor.js":"./js/cursor.js?v=5fc6c2df","./js/curtain.js":"./js/curtain.js?v=5fc6c2df","./js/fish.js":"./js/fish.js?v=5fc6c2df","./js/haptics.js":"./js/haptics.js?v=5fc6c2df","./js/hill.js":"./js/hill.js?v=5fc6c2df","./js/home.js":"./js/home.js?v=5fc6c2df","./js/lake.js":"./js/lake.js?v=5fc6c2df","./js/math.js":"./js/math.js?v=5fc6c2df","./js/music.js":"./js/music.js?v=5fc6c2df","./js/puffy.js":"./js/puffy.js?v=5fc6c2df","./js/scenery.js":"./js/scenery.js?v=5fc6c2df","./js/ships.js":"./js/ships.js?v=5fc6c2df","./js/sound.js":"./js/sound.js?v=5fc6c2df","./js/stars.js":"./js/stars.js?v=5fc6c2df","./js/water.js":"./js/water.js?v=5fc6c2df"}}</script>
+<script type="module" src="js/lake.js?v=5fc6c2df"></script>
 </head>
 <body class="play lake">
   <h1 class="sr">The Lake</h1>
@@ -27,6 +27,7 @@
     <nav id="places" aria-label="Places"></nav>
     <div id="controls"></div>
   </header>
+  <p id="caught"><svg viewBox="0 0 30 20" width="27" height="18" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1.500 3.500c-.6-1 .3-2 1.400-1.600C5.500 2.900 7.700 4.600 9 6.200 11.300 3.400 14.900 1.500 18.700 1.500 24.300 1.500 28.500 6 28.500 10s-4.200 8.500-9.800 8.500c-3.800 0-7.400-1.900-9.700-4.700-1.300 1.600-3.500 3.300-6.100 4.300-1.100.4-2-.6-1.400-1.600C2.800 14.300 3.700 12.100 3.700 10S2.800 5.700 1.500 3.500zM22.500 6.300a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z"/></svg><span class="sr">Fish caught: </span><b>0</b></p>
   <section id="card" aria-live="polite" hidden></section>
   <footer class="low">
     <p id="hint" role="status"></p>

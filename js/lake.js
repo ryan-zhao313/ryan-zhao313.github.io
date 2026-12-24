@@ -59,6 +59,8 @@ function next(w) {
   if (fish.length < crowd(w)) { const f = newFish(w); fish.push(f); w.splash(f.x, f.y, 34); w.splash(f.x, f.y, 18); sound.fx('arrive'); w.hint(met === 1 ? 'Someone new just swam in. Hold to cast again.' : `${f.sp.name} just swam in.`); } else w.hint('Hold to cast again.');
   document.getElementById('play').focus({ preventScroll: true });
 }
+/** How many have ever been caught, from the book. */
+function tally(pop) { const all = book.all(), el = document.querySelector('#caught b'); el.textContent = FISH.reduce((n, f) => n + (all[f.id]?.n ?? 0), 0); if (pop && !calm) el.animate([{ scale: 1 }, { scale: 1.45 }, { scale: 1 }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' }); }
 
 const scene = {
   trees: 22, near: .62,
@@ -74,7 +76,7 @@ const scene = {
   start(w) {
     fish = []; for (let i = 0; i < crowd(w); i++) { const f = newFish(w); f.fade = 1; fish.push(f); }
     pads = Array.from({ length: w.tall ? 3 : 5 }, () => w.spot(-.2, -.1)).flatMap(p => Array.from({ length: w.r.int(1, 3) }, () => ({ x: p.x + w.r.range(-50, 50), y: p.y + w.r.range(-36, 36), r: w.r.range(14, 26), a: w.r.range(0, TAU), bloom: w.r() < .4 }))).filter((p, i, all) => w.landAt(p.x, p.y) < -.08 && all.slice(0, i).every(o => Math.hypot(o.x - p.x, (o.y - p.y) * 1.3) > o.r + p.r + 4) && Math.hypot(p.x - boat.x, p.y - boat.y) > 150);
-    w.hint('Point at a fish and hold to throw your line. Let go to drop it.');
+    tally(); w.hint('Point at a fish and hold to throw your line. Let go to drop it.');
   },
   resized(w, kx, ky) { for (const o of [...fish, ...pads]) { o.x *= kx; o.y *= ky; } if (mode !== 'show') { drop(); mode = 'idle'; } },
   press(w) {
@@ -115,7 +117,7 @@ const scene = {
       const g = guest; g.up = Math.min(1, g.up + dt / .55); g.x = lerp(g.hx, boat.x, g.up); g.y = lerp(g.hy, boat.y - 60, g.up) - Math.sin(g.up * Math.PI) * 120; g.a += dt * 9 * (g.hx < boat.x ? 1 : -1); const n = nose(g); float.x = n.x; float.y = n.y; if (Math.random() < dt * 40) burst(g.x, g.y, 1, 'drop', .5);
       if (g.up === 1) {
         guest = null; mode = 'show'; pulled = 0; burst(boat.x, boat.y - 70, 16, 'star', 1.5); fish.splice(fish.indexOf(g), 1);
-        caught = g; last = g.sp; shown = w.t; const fresh = book.add(g.sp.id, Math.round(g.size)); sound.fx('catch', fresh); showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => next(w) }); w.hint('');
+        caught = g; last = g.sp; shown = w.t; const fresh = book.add(g.sp.id, Math.round(g.size)); sound.fx('catch', fresh); tally(true); showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => next(w) }); w.hint('');
       }
     }
     if (mode !== 'bite') dive = Math.max(0, dive - dt * 6);

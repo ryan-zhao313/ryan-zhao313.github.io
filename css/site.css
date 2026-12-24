@@ -78,9 +78,12 @@ a, button { cursor: inherit; }
 #hint:empty { visibility: hidden; }
 #weather { font-weight: 600; background: var(--paper); border-radius: 99px; padding: 9px 16px; white-space: nowrap; }
 
+#caught { position: absolute; left: max(18px, env(safe-area-inset-left)); top: calc(max(16px, env(safe-area-inset-top)) + 62px); display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 15px 0 12px; border-radius: 99px; background: var(--paper); font-size: 1.125rem; pointer-events: none; }
+#caught b { font-weight: 750; font-variant-numeric: tabular-nums; }
 #card { position: absolute; left: 50%; top: 47%; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 150px); overflow: auto; translate: -50% -50%; background: var(--paper); border-radius: 16px; padding: 10px 26px 26px; text-align: center; box-shadow: 0 18px 50px #06202a4d; animation: surface .34s ease-out; }
 #card canvas { width: 100%; height: auto; display: block; }
 #card h2 { font: 2.1rem/1.05 Bagel, sans-serif; text-wrap: balance; }
+#card h2 + p:not(.facts) { margin-top: 6px; }
 #card .facts { font-weight: 650; margin: 6px 0 10px; color: var(--soft); }
 .main { font: 700 1.125rem/1 Rethink, sans-serif; margin-top: 18px; min-height: 52px; padding: 0 30px; border: 0; border-radius: 99px; background: var(--press); color: var(--press-ink); box-shadow: 0 5px 0 var(--press-edge); }
 .main:hover { background: #ff8371; }
@@ -120,6 +123,7 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
   .name { font-size: 1.15rem; padding-inline: 14px; }
   .top, .low { padding-left: 10px; padding-right: 10px; }
   .top { padding-top: max(10px, env(safe-area-inset-top)); }
+  #caught { left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 57px); min-height: 34px; font-size: 1rem; }
   .play:not(.home) .low { flex-direction: column; align-items: center; gap: 8px; padding-bottom: max(68px, calc(58px + env(safe-area-inset-bottom))); }
   #places { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; z-index: 3; }
   #places a { padding: 0 13px; min-height: 44px; }

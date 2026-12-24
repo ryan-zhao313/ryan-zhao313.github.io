@@ -1,15 +1,22 @@
-import { stage, Tap, clamp, lerp, angleTo, TAU, sound, book, rng, smooth, calm } from './core.js';
+import { stage, Tap, clamp, lerp, angleTo, TAU, sound, book, rng, smooth, calm, newDay } from './core.js';
 import { HERD, drawBeast, drawDog, pace } from './creatures.js';
 import { contact, dim, drawTuft } from './scenery.js';
+import { openCard } from './card.js';
 
 const dog = { x: 0, y: 0, v: 0, t: 0, step: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 134, gate: 0, half: .5 };
-let herd = [], home = 0, stones = [], flowers = [], tufts = [], barks = [], dusk = 0, total = 8;
+let herd = [], home = 0, stones = [], flowers = [], tufts = [], barks = [], dusk = 0, total = 8, rest = 0;
 
 const buildWall = w => { const r = rng(w.day.seed * 5), n = Math.round(pen.r * .22); stones = Array.from({ length: n + 1 }, (_, i) => { const a = pen.gate + pen.half + (TAU - pen.half * 2) * i / n; return { x: Math.cos(a) * pen.r, y: Math.sin(a) * pen.r, r: r.range(15, 18.5), k: r.int(0, 1) }; }); return r; };
 /** Where each one stands once it is in: furthest from the gate first, so nobody blocks the way. */
 const slot = i => { if (i === 0) return { x: 0, y: 14 }; const n = total - 1, k = Math.ceil((i - 1) / 2) * (i % 2 ? 1 : -1), a = pen.gate + Math.PI + k * TAU / (n + .4), r = pen.r - 60; return { x: Math.cos(a) * r, y: Math.sin(a) * r + 14 }; };
 /** How far from the wall one must stand so its body, drawn upwards from its feet, stays off the stones. */
 const clearOf = (o, nx, ny) => Math.abs(nx) * (o.sp.len * .58 + 17) + (ny > 0 ? ny * (o.sp.len + 6) : -ny * 36);
+/** The dog between two of the herd, each giving a little hop in turn. */
+function portrait() {
+  const [a, b] = herd.map(o => ({ sp: o.sp, L: o.sp.len * 1.45, wide: o.sp.len * 1.7 })), row = [a, { L: 84, wide: 122 }, b], sum = row.reduce((s, o) => s + o.wide, 0), k = Math.min(2.1, 600 / sum);
+  let x = -sum * k / 2; for (const o of row) { o.x = x + o.wide * k / 2; x += o.wide * k; }
+  return (c, t) => row.forEach((o, i) => { c.save(); c.translate(o.x, 40 - Math.max(0, Math.sin(t * 2.4 - i * .7)) ** 6 * 14); if (o.sp) drawBeast(c, o.sp, t + i, o.L * k, { face: o.x > 0 ? -1 : 1, happy: true }); else drawDog(c, t, o.L * k, 0); c.restore(); });
+}
 
 const scene = {
   sorts: true, trees: 18, near: .72,
@@ -70,10 +77,11 @@ const scene = {
       if (o.home) { if (nd > pen.r - thick) { o.x = pen.x + nx / nd * (pen.r - thick); o.y = pen.y + ny / nd * (pen.r - thick); } }
       else if (!gap && cd >= pen.r + thick && nd < pen.r + clearOf(o, nx / nd, ny / nd)) { const k = Math.min(pen.r + clearOf(o, nx / nd, ny / nd) - nd, 200 * dt); o.x += nx / nd * k; o.y += ny / nd * k; }
       else if (!gap && Math.abs(nd - pen.r) < thick) { const k = cd >= pen.r ? pen.r + thick : pen.r - thick; o.x = pen.x + nx / nd * k; o.y = pen.y + ny / nd * k; }
-      if (!o.home && nd < pen.r - 34) { o.home = true; o.place = home++; o.graze = 0; const fresh = book.add(o.sp.id); o.cheer = 1.6; const left = herd.length - home; if (left) sound.fx('home', [home, o.sp.build ?? o.sp.id]); else sound.fx('finale'); const nap = herd.every(q => q.home || q.asleep) && herd.find(q => q.asleep && !q.home); w.hint(nap ? `${nap.sp.name} is asleep. Go close and ${Tap.toLowerCase()} to bark.` : left ? `${o.sp.name} is in. ${fresh ? o.sp.note + ' ' : ''}${left} to go.` : 'Everyone\'s in. Good dog. A new day brings a new herd.'); }
+      if (!o.home && nd < pen.r - 34) { o.home = true; o.place = home++; o.graze = 0; const fresh = book.add(o.sp.id); o.cheer = 1.6; const left = herd.length - home; if (left) sound.fx('home', [home, o.sp.build ?? o.sp.id]); else sound.fx('finale'); const nap = herd.every(q => q.home || q.asleep) && herd.find(q => q.asleep && !q.home); w.hint(nap ? `${nap.sp.name} is asleep. Go close and ${Tap.toLowerCase()} to bark.` : left ? `${o.sp.name} is in. ${fresh ? o.sp.note + ' ' : ''}${left} to go.` : 'Everyone\'s in.'); }
       if (Math.abs(o.vx) > 9) o.side = Math.sign(o.vx); o.face = lerp(o.face, o.side, Math.min(1, dt * 12)); o.cheer = Math.max(0, o.cheer - dt);
       if (!o.asleep && Math.random() < dt * .018) sound.fx('voice', o.sp.build ?? o.sp.id);
     }
+    if (home === herd.length) { const was = rest; rest += dt; if (was < 2.4 && rest >= 2.4) { w.hint(''); openCard({ title: 'Everyone\'s in', note: 'Good dog.', action: 'New herd', done: () => newDay(), paint: portrait() }); } }
     dusk = lerp(dusk, home / herd.length, dt * .6); barks = barks.filter(b => (b.t += dt * 2) < 1);
   },
   draw(w) {
