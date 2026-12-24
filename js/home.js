@@ -43,7 +43,7 @@ const scene = {
     const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.fx('note', letters.indexOf(l)); } else { w.splash(P.x, P.y, 30); sound.fx('splash'); }
   },
   update(w, dt) {
-    const l = w.pointer.seen ? at(w.pointer) : null; if (l && l !== over && !w.pointer.down) { poke(l, .7); sound.fx('hum', letters.indexOf(l)); } over = l;
+    const l = w.pointer.seen ? at(w.pointer) : null; if (l && l !== over && !w.pointer.down) { if (!calm) poke(l, .7); sound.fx('hum', letters.indexOf(l)); } over = l;
     for (const q of letters) q.age += dt;
   },
   draw(w, dt) {
@@ -122,7 +122,7 @@ function sail(w, o, dt) {
   c.fillStyle = w.pal.shade; c.beginPath(); c.ellipse(o.x + 3, o.y + L * .2, L * .44, L * .07, 0, 0, TAU); c.fill(); c.save(); c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5); drawShip(c, o.kind, o.t, L, o.face); c.restore();
 }
 const at = P => letters.find(l => Math.hypot(l.hx - P.x, l.hy - P.y) < l.r * 1.2) ?? null;
-const poke = (l, hop) => { if (l.age > .45) { l.age = calm ? 9 : 0; l.hop = hop; } };
+const poke = (l, hop) => { if (l.age > .45) { l.age = 0; l.hop = hop; } };
 /* Squash, jump, squash, settle: over in under a second, then perfectly still. */
 function bounce(l) {
   const t = l.age, air = .36; let up = 0, k = 0;

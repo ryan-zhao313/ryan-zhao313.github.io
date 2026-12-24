@@ -89,41 +89,41 @@ const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16
 const PHONE = .75, coarse = matchMedia('(pointer: coarse)').matches;
 const BARKS = Object.keys(DOG_BARKS); let lastBark = -1;
 
-/* Every effect: how much it matters, how long it lasts, a trim measured so that all of one rank sound equally loud, then what it plays. */
+/* Every effect: how much it matters, how long it lasts, a trim measured so that nothing jumps out above the rest, then what it plays. */
 export const FX = {
   bird: [0, .7, 0.43, (b, t, o) => { const f = 1350 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) b.glide(f * (1 + i * .05), f * 1.18, t + i * .16, .09, .1, o); }],
   owl: [0, .9, 0.30, (b, t, o) => { b.glide(330, 300, t, .2, .1, o); b.glide(330, 285, t + .32, .4, .1, o); }],
   voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => b.take(who, t, .0148, o, .1)],
   step: [0, .1, 1, (b, t, o) => b.take('grass', t, coarse ? .0115 : .006, o, .3)],
-  tap: [1, .08, 1.36, (b, t, o) => b.wood(430, t, .1, o)],
-  hum: [1, .2, 0.56, (b, t, o, k = 0) => b.note(k, t, .1, o)],
-  payout: [1, .14, 0.82, (b, t, o, k = 0) => { b.wood(520, t, .05, o); b.note(k, t, .07, o); }],
-  nibble: [1, .16, 1.12, (b, t, o) => { b.glide(420, 640, t, .07, .1, o); b.glide(560, 820, t + .07, .06, .06, o); }],
-  reel: [1, .14, 0.85, (b, t, o, k = 0) => { b.wood(400, t, .07, o); b.note(k, t, .06, o); }],
-  hop: [1, .26, 0.85, (b, t, o) => { b.glide(210, 400, t, .2, .1, o); b.rustle(t, .05, o, 3); }],
+  tap: [1, .08, 0.96, (b, t, o) => b.wood(430, t, .1, o)],
+  hum: [1, .2, 0.44, (b, t, o, k = 0) => b.note(k, t, .1, o)],
+  payout: [1, .14, 0.5, (b, t, o, k = 0) => { b.wood(520, t, .05, o); b.note(k, t, .07, o); }],
+  nibble: [1, .16, 1, (b, t, o) => { b.glide(420, 640, t, .07, .1, o); b.glide(560, 820, t + .07, .06, .06, o); }],
+  reel: [1, .14, 0.52, (b, t, o, k = 0) => { b.wood(400, t, .07, o); b.note(k, t, .06, o); }],
+  hop: [1, .26, 0.62, (b, t, o) => { b.glide(210, 400, t, .2, .1, o); b.rustle(t, .05, o, 3); }],
   paddle: [0, .3, 1, (b, t, o) => b.take('paddle', t, .0125, o)],
-  wade: [2, .7, 1, (b, t, o) => b.take('wade', t, .026, o)],
+  wade: [1, .2, 1, (b, t, o) => b.take('paddle', t, .02, o)],
   shake: [1, .7, 1, (b, t, o) => b.take('shake', t, .013, o)],
-  skip: [1, .1, 1.40, (b, t, o) => b.glide(520, 760, t, .07, .1, o)],
-  knock: [1, .16, 1.43, (b, t, o) => b.wood(210, t, .1, o)],
-  bump: [1, .2, 1.32, (b, t, o) => b.wood(620, t, .1, o)],
+  skip: [1, .1, 1, (b, t, o) => b.glide(520, 760, t, .07, .1, o)],
+  knock: [1, .16, 0.98, (b, t, o) => b.wood(210, t, .1, o)],
+  bump: [1, .2, 0.97, (b, t, o) => b.wood(620, t, .1, o)],
   grab: [1, .2, 0.54, (b, t, o) => b.note(3, t, .1, o)],
   twinkle: [1, .22, 0.46, (b, t, o) => { b.note(5, t, .1, o); b.note(7, t + .08, .07, o); }],
-  note: [2, .3, 1.11, (b, t, o, k = 0) => b.note(k, t, .1, o)],
-  splash: [2, .3, 1.17, (b, t, o, big = 1.2) => drip(b, t, o, big)],
-  swing: [2, .32, 2.14, (b, t, o) => { b.rustle(t, .1, o, 5, 1300); b.glide(240, 460, t, .24, .06, o); }],
-  strike: [3, .3, 0.95, (b, t, o) => { b.glide(300, 900, t, .12, .1, o, 'triangle'); b.hiss(1300, t, .18, .08, o); b.note(4, t + .05, .1, o); }],
-  leap: [2, .5, 1.10, (b, t, o) => { b.hiss(800, t, .35, .12, o); b.glide(220, 620, t, .4, .1, o); }],
-  spook: [2, .34, 1.41, (b, t, o) => { for (let i = 0; i < 3; i++) { b.glide(560 - i * 90, 340 - i * 50, t + i * .09, .09, .1, o); b.hiss(900, t + i * .09, .07, .05, o); } }],
-  miss: [2, .5, 0.82, (b, t, o) => { b.note(3, t, .1, o); b.note(1, t + .2, .1, o); }],
-  arrive: [2, .4, 1.29, (b, t, o) => { for (let i = 0; i < 3; i++) b.glide(300 + i * 110, 520 + i * 160, t + i * .1, .1, .1, o); }],
+  note: [2, .3, 0.64, (b, t, o, k = 0) => b.note(k, t, .1, o)],
+  splash: [2, .3, 0.61, (b, t, o, big = 1.2) => drip(b, t, o, big)],
+  swing: [2, .32, 1.33, (b, t, o) => { b.rustle(t, .1, o, 5, 1300); b.glide(240, 460, t, .24, .06, o); }],
+  strike: [3, .3, 0.63, (b, t, o) => { b.glide(300, 900, t, .12, .1, o, 'triangle'); b.hiss(1300, t, .18, .08, o); b.note(4, t + .05, .1, o); }],
+  leap: [2, .5, 0.68, (b, t, o) => { b.hiss(800, t, .35, .12, o); b.glide(220, 620, t, .4, .1, o); }],
+  spook: [2, .34, 0.8, (b, t, o) => { for (let i = 0; i < 3; i++) { b.glide(560 - i * 90, 340 - i * 50, t + i * .09, .09, .1, o); b.hiss(900, t + i * .09, .07, .05, o); } }],
+  miss: [2, .5, 0.47, (b, t, o) => { b.note(3, t, .1, o); b.note(1, t + .2, .1, o); }],
+  arrive: [2, .4, 0.78, (b, t, o) => { for (let i = 0; i < 3; i++) b.glide(300 + i * 110, 520 + i * 160, t + i * .1, .1, .1, o); }],
   bark: [2, .6, 1, (b, t, o, which) => { if (which === undefined) do which = Math.floor(Math.random() * BARKS.length); while (which === lastBark); lastBark = which; b.take(BARKS[which], t, .026, o, .08); }],
   wake: [2, .9, 1, (b, t, o) => b.take('nap', t, .023, o)],
-  fling: [2, .34, 1.43, (b, t, o) => { b.glide(280, 560, t, .28, .1, o); b.rustle(t, .03, o, 3); }],
-  bite: [3, .45, 0.86, (b, t, o) => { drip(b, t, o, 1.1, .06); b.note(5, t + .04, .1, o); b.note(7, t + .16, .1, o); }],
-  catch: [3, .8, 0.71, (b, t, o, fresh) => (fresh ? [0, 2, 4, 5, 7] : [0, 2, 5]).forEach((k, i) => b.note(k, t + i * .1, .1, o))],
-  home: [3, 1.1, 1, (b, t, o, [step, who] = [0, 'cloud']) => { [0, 2, 3].forEach((k, i) => b.note(step % 4 + k, t + i * .1, .08, o)); b.take(who, t + .4, .0148, o, .1); }],
-  finale: [4, 1.5, 0.82, (b, t, o) => { [0, 2, 4, 5, 7].forEach((k, i) => b.note(k, t + i * .13, .1, o)); [5, 7, 9].forEach(k => b.note(k, t + .8, .06, o)); }],
+  fling: [2, .34, 0.79, (b, t, o) => { b.glide(280, 560, t, .28, .1, o); b.rustle(t, .03, o, 3); }],
+  bite: [3, .45, 0.57, (b, t, o) => { drip(b, t, o, 1.1, .06); b.note(5, t + .04, .1, o); b.note(7, t + .16, .1, o); }],
+  catch: [3, .8, 0.53, (b, t, o, fresh) => (fresh ? [0, 2, 4, 5, 7] : [0, 2, 5]).forEach((k, i) => b.note(k, t + i * .1, .1, o))],
+  home: [3, 1.1, 1, (b, t, o, [step, who] = [0, 'cloud']) => { [0, 2, 3].forEach((k, i) => b.note(step % 4 + k, t + i * .1, .054, o)); b.take(who, t + .4, .0148, o, .1); }],
+  finale: [4, 1.5, 0.58, (b, t, o) => { [0, 2, 4, 5, 7].forEach((k, i) => b.note(k, t + i * .13, .1, o)); [5, 7, 9].forEach(k => b.note(k, t + .8, .06, o)); }],
 };
 
 export const sound = {
@@ -183,9 +183,10 @@ export const sound = {
     if (!this.ready) return;
     const [rank, len, trim, make] = FX[name], c = this.ctx, b = this.band, now = this.now, t = c.currentTime;
     const busy = now && t < now.end; if (busy && (rank < now.rank || (name === now.name && t - now.at < .06))) return;
-    if (now) { now.out.gain.cancelScheduledValues(t); now.out.gain.setTargetAtTime(0, t, busy ? .012 : .05); }
+    if (now) { now.out.gain.cancelScheduledValues(t); now.out.gain.setTargetAtTime(0, t, busy ? .03 : .06); }
     const out = c.createGain(), at = t + (busy ? .03 : 0); out.gain.value = trim; out.connect(b.fx); make(b, at, out, arg);
     this.now = { name, rank, at, end: at + len, out };
-    if (rank) { const dip = rank > 1 ? .55 : .8; for (const [p, down, back] of [[b.duck.gain, dip, 1], [b.pocket.gain, rank > 1 ? -6 : -3, 0]]) { p.cancelScheduledValues(t); p.setTargetAtTime(down, t, .03); p.setTargetAtTime(back, at + len, .3); } }
+    // Small, frequent effects leave the music alone, or it would pump up and down.
+    if (rank > 1) for (const [p, down, back] of [[b.duck.gain, .78, 1], [b.pocket.gain, -4, 0]]) { p.cancelScheduledValues(t); p.setTargetAtTime(down, t, .07); p.setTargetAtTime(back, at + len, .5); }
   },
 };
