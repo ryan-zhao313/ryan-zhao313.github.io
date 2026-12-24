@@ -1,9 +1,44 @@
 import { ticks } from './haptics.js';
-import { drawItem, drawFish, fitFish } from './creatures.js';
+import { drawItem, drawFish, fitFish, starDot } from './creatures.js';
+import { TAU, clamp } from './math.js';
 
 let raf = 0;
 const el = () => document.getElementById('card');
 
+/** Turning rays of gold behind the picture, a burst of stars as it opens, then a slow twinkle. */
+function goldShine(c, t) {
+  c.save();
+  c.scale(1.9, 1);
+  const g = c.createRadialGradient(0, 0, 10, 0, 0, 148),
+    show = clamp(t * 2.5);
+  g.addColorStop(0, `rgba(255,205,60,${0.75 * show})`);
+  g.addColorStop(0.55, `rgba(255,190,50,${0.38 * show})`);
+  g.addColorStop(1, 'rgba(255,190,50,0)');
+  c.fillStyle = g;
+  c.beginPath();
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU + t * 0.22;
+    c.moveTo(0, 0);
+    c.arc(0, 0, 148, a, a + TAU / 28);
+  }
+  c.fill();
+  c.globalAlpha = 0.6;
+  c.beginPath();
+  c.arc(0, 0, 148, 0, TAU);
+  c.fill();
+  c.restore();
+}
+function goldStars(c, t) {
+  const COLS = ['#ffd034', '#ffb01f', '#fff3b8'];
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4,
+      out = 1 - (1 - clamp(t / 1.1)) ** 3,
+      far = 90 + ((i * 53) % 60),
+      twinkle = Math.max(0, Math.sin(t * 2.2 + i * 1.7)),
+      size = (5 + (i % 4) * 2) * (t < 1.1 ? 1 : twinkle);
+    if (size > 0.4) starDot(c, Math.cos(a) * far * 1.95 * out, Math.sin(a) * far * 0.92 * out, size, a + t * 0.6, COLS[i % 3]);
+  }
+}
 /** Shows the thing you just met. */
 export function showCard(item, { fresh, size, action, done }) {
   const facts = [size, fresh ? 'new in your book' : "you've met before"]
@@ -16,19 +51,23 @@ export function showCard(item, { fresh, size, action, done }) {
     note: item.note,
     action,
     done,
+    golden: !!item.golden,
     paint(c, t) {
+      if (item.golden) goldShine(c, t);
       c.rotate(-0.06 + Math.sin(t) * 0.02);
       if (item.kind === 'fish') drawFish(c, item, t, fitFish(item, 470, 270), { effort: 0.8 });
       else drawItem(c, item, t, 370);
+      if (item.golden) goldStars(c, t);
     },
   });
 }
 /** A picture, a few words and one button. Not a dialog: the game keeps moving behind it. */
-export function openCard({ title, facts, note, action, done, paint, soft = false }) {
+export function openCard({ title, facts, note, action, done, paint, soft = false, golden = false }) {
   const box = el(),
     t0 = performance.now();
   box.replaceChildren();
   box.classList.toggle('soft', soft);
+  box.classList.toggle('golden', golden);
   const pic = document.createElement('canvas');
   pic.width = 640;
   pic.height = 300;

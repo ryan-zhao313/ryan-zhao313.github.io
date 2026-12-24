@@ -191,9 +191,11 @@ const ACTS = {
   overtime: ['loop', 0.8],
 };
 const staying = o => o.act && (o.act.kind === 'honk' || o.act.kind === 'hide');
+/** How far a bark carries, which is also the size of its circle. */
+const reachOf = (w, power) => lerp(105, Math.min(250, w.W * 0.36), power);
 /** `power` is 0 for a quick tap, which nudges whoever is close, and up to 1 for a long hold, which sends a whole group running. */
 function bark(w, power) {
-  const R = lerp(210, 560, power),
+  const R = reachOf(w, power),
     says = () => sound.fx('bark', breed.says);
   barks.push({ x: dog.x, y: dog.y, t: 0, r: R });
   says();
@@ -750,7 +752,7 @@ const scene = {
     const all = home === herd.length,
       dark = rock.map(col => dim(col, 0.3));
     if (charge) {
-      const R = lerp(210, 560, charge);
+      const R = reachOf(w, charge);
       c.globalAlpha = Math.min(1, charge * 5);
       c.fillStyle = 'rgba(255,255,255,.13)';
       c.strokeStyle = 'rgba(255,255,255,.75)';
