@@ -4,10 +4,18 @@ import { WET, even } from './water.js';
 import { buzz } from './haptics.js';
 import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
+const RAIN = .04;
 const PENTA = [0, 2, 4, 7, 9];
 const MADE = { ...WET, ...HERD_CALLS, ...DOG_BARKS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
+/** Light rain on a street, recorded by BonnyOrbit (freesound.org/s/380651, public domain), slowed down a little and softened. The steady background is what makes it sound like rain, so leave it in. Its end is blended into its start, so that it loops without a seam. */
+async function loadRain(c) {
+  const r = await fetch(new URL('../sounds/rain.mp3', import.meta.url)); if (!r.ok) throw r.status;
+  const raw = await c.decodeAudioData(await r.arrayBuffer()), sr = raw.sampleRate, skip = Math.floor(sr * .1), over = Math.floor(sr * 1.5), n = raw.length - skip * 2 - over, buf = c.createBuffer(raw.numberOfChannels, n, sr);
+  for (let ch = 0; ch < raw.numberOfChannels; ch++) { const d = raw.getChannelData(ch).subarray(skip), out = d.slice(0, n); for (let i = 0; i < over; i++) { const k = i / over; out[i] = d[i] * Math.sqrt(k) + d[n + i] * Math.sqrt(1 - k); } buf.copyToChannel(out, ch); }
+  return buf;
+}
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
 export class Band {
   constructor(ctx) {
@@ -51,6 +59,14 @@ export class Band {
   rustle(t, vol, out, n = 4, f = 1500) { for (let i = 0; i < n; i++) this.hiss(f * (.75 + Math.random() * .5), t + i * .045 + Math.random() * .015, .07, vol * (.6 + Math.random() * .4), out); }
   /** Silences the notes the last tune still had waiting. */
   newTune() { this.music.disconnect(); this.music = this.c.createGain(); this.music.connect(this.duck); }
+  /** Fades the rain in under the music, or out again. It is fetched on the first rainy day only, and the game stays quiet if that fails. */
+  rain(on) {
+    const c = this.c; this.raining = on; if (on && !this.shower) { if (this.takes.rain) this.pour(); else this.fetchRain ??= loadRain(c).then(buf => { this.takes.rain = buf; this.rain(this.raining); }).catch(() => { this.fetchRain = null; }); }
+    if (this.shower) { this.shower.gain.cancelScheduledValues(c.currentTime); this.shower.gain.setTargetAtTime(on ? RAIN : 0, c.currentTime, on ? 1.2 : .5); }
+  }
+  pour() {
+    const c = this.c, s = c.createBufferSource(); s.buffer = this.takes.rain; s.loop = true; this.shower = c.createGain(); this.shower.gain.value = 0; s.connect(this.shower).connect(this.duck); s.start();
+  }
   /** Works out one more take of a sound. It takes a few milliseconds, so this is done ahead, one at a time. */
   prepare(id) { const sr = DOG_BARKS[id] ? 32000 : 22050, d = even(MADE[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
   /** Plays any take but the last one, so that no two steps in a row are quite the same. */
@@ -87,13 +103,13 @@ export class Band {
 const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16, vol, o); b.glide(480 / big, 1050 / big, t + .07, .1, vol / 3, o); b.hiss(900, t, .22 * big, vol * .7, o); };
 /* How loud effects are on a phone, next to a computer. Grass steps are raised on their own, as a small speaker nearly loses them. */
 const PHONE = .75, coarse = matchMedia('(pointer: coarse)').matches;
-const BARKS = Object.keys(DOG_BARKS); let lastBark = -1;
+let lastBark;
 
 /* Every effect: how much it matters, how long it lasts, a trim measured so that nothing jumps out above the rest, then what it plays. */
 export const FX = {
   bird: [0, .7, 0.43, (b, t, o) => { const f = 1350 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) b.glide(f * (1 + i * .05), f * 1.18, t + i * .16, .09, .1, o); }],
   owl: [0, .9, 0.30, (b, t, o) => { b.glide(330, 300, t, .2, .1, o); b.glide(330, 285, t + .32, .4, .1, o); }],
-  voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => b.take(who, t, .0148, o, .1)],
+  voice: [1, .45, 1, (b, t, o, who = 'cloud') => b.take(who, t, .0148, o, .1)],
   step: [0, .1, 1, (b, t, o) => b.take('grass', t, coarse ? .0115 : .006, o, .3)],
   tap: [1, .08, 0.96, (b, t, o) => b.wood(430, t, .1, o)],
   hum: [1, .2, 0.44, (b, t, o, k = 0) => b.note(k, t, .1, o)],
@@ -102,7 +118,7 @@ export const FX = {
   reel: [1, .14, 0.52, (b, t, o, k = 0) => { b.wood(400, t, .07, o); b.note(k, t, .06, o); }],
   hop: [1, .26, 0.62, (b, t, o) => { b.glide(210, 400, t, .2, .1, o); b.rustle(t, .05, o, 3); }],
   paddle: [0, .3, 1, (b, t, o) => b.take('paddle', t, .0125, o)],
-  wade: [1, .2, 1, (b, t, o) => b.take('paddle', t, .02, o)],
+  wade: [1, .2, 1, (b, t, o) => b.take('wade', t, .008, o)],
   shake: [1, .7, 1, (b, t, o) => b.take('shake', t, .013, o)],
   skip: [1, .1, 1, (b, t, o) => b.glide(520, 760, t, .07, .1, o)],
   knock: [1, .16, 0.98, (b, t, o) => b.wood(210, t, .1, o)],
@@ -117,7 +133,7 @@ export const FX = {
   spook: [2, .34, 0.8, (b, t, o) => { for (let i = 0; i < 3; i++) { b.glide(560 - i * 90, 340 - i * 50, t + i * .09, .09, .1, o); b.hiss(900, t + i * .09, .07, .05, o); } }],
   miss: [2, .5, 0.47, (b, t, o) => { b.note(3, t, .1, o); b.note(1, t + .2, .1, o); }],
   arrive: [2, .4, 0.78, (b, t, o) => { for (let i = 0; i < 3; i++) b.glide(300 + i * 110, 520 + i * 160, t + i * .1, .1, .1, o); }],
-  bark: [2, .6, 1, (b, t, o, which) => { if (which === undefined) do which = Math.floor(Math.random() * BARKS.length); while (which === lastBark); lastBark = which; b.take(BARKS[which], t, .026, o, .08); }],
+  bark: [2, .6, 1, (b, t, o, says = ['woof', 'arf', 'ruff']) => { const left = says.filter(k => k !== lastBark); lastBark = left[Math.floor(Math.random() * left.length)]; b.take(lastBark, t, .026, o, .08); }],
   wake: [2, .9, 1, (b, t, o) => b.take('nap', t, .023, o)],
   fling: [2, .34, 0.79, (b, t, o) => { b.glide(280, 560, t, .28, .1, o); b.rustle(t, .03, o, 3); }],
   bite: [3, .45, 0.57, (b, t, o) => { drip(b, t, o, 1.1, .06); b.note(5, t + .04, .1, o); b.note(7, t + .16, .1, o); }],
@@ -169,9 +185,9 @@ export const sound = {
   },
   /** Fades the sound in, with this page's tune if it is not the one already playing. */
   tune(fresh) {
-    const c = this.ctx, band = this.band; band.master.gain.cancelScheduledValues(c.currentTime); band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, c.currentTime, .5); if (!fresh) return;
+    const c = this.ctx, band = this.band; band.master.gain.cancelScheduledValues(c.currentTime); band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, c.currentTime, .5); band.rain(this.day.weather === 'rain'); if (!fresh) return;
     band.newTune(); this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
-    if (this.scene === 'hill' && !band.takes.grass) ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(BARKS, Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
+    if (this.scene === 'hill' && !band.takes.grass) ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(Object.keys(DOG_BARKS), Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
   toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); this.session(); this.start(); if (this.ctx) this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
