@@ -114,7 +114,7 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 #ponds .menu { display: flex; gap: 10px; justify-content: center; margin: 16px 0 24px; }
 #ponds .menu button { font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; box-shadow: 0 4px 0 var(--edge); min-height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 8px; }
 #ponds .menu button:hover { background: var(--hover); } #ponds .menu button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
-#ponds .menu canvas { width: 54px; margin: 0 0 0 -8px; }
+#ponds .menu canvas { width: 54px; margin: 0 0 0 -12px; border-radius: 12px; background: #2fb0f0; }
 #sheet { margin: auto; width: min(760px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; border: 0; border-radius: 28px; padding: 26px; background: var(--paper); color: var(--ink); text-align: center; }
 #sheet::backdrop { background: rgba(13, 55, 66, .45); }
 #sheet h2 { font: 2rem/1 Bagel, sans-serif; } #sheet .main { margin-top: 22px; }
@@ -123,7 +123,7 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .lessons h3 { font: 1.3rem/1 Bagel, sans-serif; margin-top: 10px; } .lessons b { color: var(--press); font-family: Rethink, sans-serif; } .lessons p { margin-top: 4px; font-weight: 600; text-wrap: balance; }
 #boats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
 #boats button { font: 700 1rem/1.2 Rethink, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 18px; padding: 8px 8px 14px; }
-#boats canvas { width: 100%; display: block; } #boats button:hover { background: var(--hover); } #boats button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#boats canvas { width: 100%; display: block; border-radius: 12px; background: #2fb0f0; margin-bottom: 10px; } #boats button:hover { background: var(--hover); } #boats button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
 #ponds ol { list-style: none; padding: 0; margin: 0 auto; max-width: 1060px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 18px; }
 #ponds li button { width: 100%; height: 100%; font: 700 1.05rem/1.2 Rethink, sans-serif; color: var(--ink); text-align: left; background: var(--paper); border: 0; border-radius: 16px; padding: 10px 10px 12px; box-shadow: 0 4px 0 var(--edge); touch-action: manipulation; transition: background-color .16s, translate .11s ease-out, box-shadow .11s ease-out; }
 #ponds li button:hover { background: var(--hover); } #ponds li button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
