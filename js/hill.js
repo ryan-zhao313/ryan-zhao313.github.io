@@ -50,7 +50,7 @@ const scene = {
     for (const o of herd) { const x = dog.x - o.x, y = dog.y - o.y, d = Math.hypot(x, y) || 1, gap = 34 + o.sp.len * .6; if (d < gap && !dog.z) { dog.x += x / d * (gap - d) * Math.min(1, dt * 12); dog.y += y / d * (gap - d) * Math.min(1, dt * 12); } }
     if (dog.v > 60 && !dog.z && (dog.pace = (dog.pace ?? 0) + dt * dog.v) > 85) { dog.pace = 0; sound.fx(w.landAt(dog.x, dog.y) > 0 ? 'step' : 'paddle'); }
     if (w.landAt(dog.x, dog.y) < 0 && dog.v > 30 && Math.random() < dt * 12) w.splash(dog.x, dog.y, 16, 1);
-    const wet = !dog.z && w.landAt(dog.x, dog.y) < -.03; if (wet !== !!dog.wet && Math.abs(w.landAt(dog.x, dog.y)) > .03) { dog.wet = wet; sound.fx(wet ? 'wade' : 'shake'); if (wet) w.splash(dog.x, dog.y, 34, 1.4); }
+    const wet = !dog.z && w.landAt(dog.x, dog.y) < -.03; if (wet !== !!dog.wet && Math.abs(w.landAt(dog.x, dog.y)) > .03) { dog.wet = wet; if (wet) sound.fx('wade'); else if (w.t - (dog.shook ?? -9) > 3) { dog.shook = w.t; sound.fx('shake'); } if (wet) w.splash(dog.x, dog.y, 34, 1.4); }
     const loose = herd.filter(o => !o.home); let mx = 0, my = 0; for (const o of loose) { mx += o.x; my += o.y; } mx /= loose.length || 1; my /= loose.length || 1;
     for (const o of herd) {
       o.t += dt; o.panic = Math.max(0, o.panic - dt * .9); let ax = 0, ay = 0; const ex = o.x - dog.x, ey = o.y - dog.y, d = Math.hypot(ex, ey) || 1, cx = o.x - pen.x, cy = o.y - pen.y, cd = Math.hypot(cx, cy) || 1;

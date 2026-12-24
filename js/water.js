@@ -12,7 +12,6 @@ const thump = (d, sr, at, f, vol) => { let ph = 0; for (let j = 0; j < sr * .1; 
 const late = (from, spread) => () => from - Math.log(1 - Math.random() * .95) * spread;
 export const WET = {
   paddle: sr => { const d = new Float32Array(sr * .42); thump(d, sr, 0, any(95, 130), .22); grains(d, sr, 34, late(.002, .03), () => any(500, 2600), () => any(.006, .02), () => any(.1, .5)); bubbles(d, sr, 26, late(.03, .07), 380, 2600, () => .32); return d; },
-  wade: sr => { const d = new Float32Array(sr * .8); thump(d, sr, 0, 90, .35); for (const [at, v] of [[.002, 1], [.17, .7], [.33, .5]]) { grains(d, sr, 46, late(at, .045), () => any(400, 2400), () => any(.008, .028), () => any(.1, .5) * v); bubbles(d, sr, 24, late(at + .04, .08), 300, 2200, () => .32 * v); } return d; },
   shake: sr => { const d = new Float32Array(sr * .75); for (let i = 0; i < 9; i++) grains(d, sr, 14, () => i * .062 + Math.random() * .026, () => any(700, 2600), () => any(.004, .012), () => any(.2, 1) * (1 - i * .07)); bubbles(d, sr, 14, () => any(.08, .65), 900, 3000, () => .12); return d; },
 };
 /** Scaled so that the loudest twentieth of a second is the same for every sound. */
