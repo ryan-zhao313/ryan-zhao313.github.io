@@ -58,8 +58,10 @@ const slot = i => {
     r = pen.r - 60;
   return { x: Math.cos(a) * r, y: Math.sin(a) * r + 14 };
 };
+/** How big an animal is drawn. The small ones gain the most, or the bigger dogs dwarf them. */
+const sizeOf = o => 22 + o.sp.len * 1.35;
 /** How far from the wall one must stand so its body, drawn upwards from its feet, stays off the stones. */
-const clearOf = (o, nx, ny) => Math.abs(nx) * (o.sp.len * 0.58 + 17) + (ny > 0 ? ny * (o.sp.len + 6) : -ny * 36);
+const clearOf = (o, nx, ny) => Math.abs(nx) * (sizeOf(o) * 0.4 + 17) + (ny > 0 ? ny * (sizeOf(o) * 0.69 + 6) : -ny * 36);
 /** Frogs cover the same ground as the others, but in long hops with a rest between. `owe` is how far it has jumped ahead of its walking speed. */
 function hop(o, dt) {
   const v = Math.hypot(o.vx, o.vy),
@@ -364,7 +366,7 @@ function moveDog(w, dt) {
     const x = dog.x - o.x,
       y = dog.y - o.y,
       d = Math.hypot(x, y) || 1,
-      gap = 34 + o.sp.len * 0.6;
+      gap = 34 + sizeOf(o) * 0.41;
     if (d < gap && !dog.z) {
       dog.x += (x / d) * (gap - d) * Math.min(1, dt * 12);
       dog.y += (y / d) * (gap - d) * Math.min(1, dt * 12);
@@ -508,7 +510,7 @@ function keepApart(o, dt) {
       const sx = o.x - q.x,
         sy = o.y - q.y,
         sd = Math.hypot(sx, sy) || 1,
-        gap = (o.sp.len + q.sp.len) * 0.62;
+        gap = (sizeOf(o) + sizeOf(q)) * 0.41;
       if (sd < gap) {
         const push = (gap - sd) * (q.home || o.asleep ? 0 : q.asleep ? 1 : 0.5) * Math.min(1, dt * 14);
         o.x += (sx / sd) * push;
@@ -530,7 +532,7 @@ function step(o, dt, ax, ay) {
   else {
     o.x += o.vx * dt;
     o.y += o.vy * dt;
-    o.step += pace(Math.min(v, top), o.sp.len * 1.45) * dt;
+    o.step += pace(Math.min(v, top), sizeOf(o)) * dt;
   }
 }
 function offFence(o, dt) {
@@ -626,6 +628,7 @@ const scene = {
       low = r() < 0.5,
       mid = r.range(0.4, 0.6);
     pen.r = w.small ? 110 : w.tall ? clamp(w.W * 0.2, 110, 168) : clamp(w.H * 0.22, 142, 168);
+    pen.half = w.small ? 0.7 : 0.5;
     pen.x = w.tall ? w.W * 0.5 : w.W * side;
     pen.y = w.tall ? (low ? w.floor - pen.r - 30 : pen.r + 116) : w.H * mid;
     pen.gate = Math.atan2(w.H / 2 - pen.y, w.W / 2 - pen.x) + r.range(-0.25, 0.25);
@@ -796,7 +799,7 @@ const scene = {
     c.fill();
     c.rotate(pen.gate);
     c.beginPath();
-    c.ellipse(pen.r * 0.9, 0, pen.r * 0.2, pen.r * 0.42, 0, 0, TAU);
+    c.ellipse(pen.r * 0.9, 0, pen.r * 0.2, pen.r * 0.88 * Math.sin(pen.half), 0, 0, TAU);
     c.fill();
     c.restore();
     const all = home === herd.length,
@@ -836,7 +839,7 @@ const scene = {
         w.drawTree(o);
         continue;
       }
-      const L = o === dog ? breed.size : o.sp.len * 1.45,
+      const L = o === dog ? breed.size : sizeOf(o),
         v = o === dog ? dog.v : Math.hypot(o.vx, o.vy);
       c.save();
       c.translate(o.x, o.y);

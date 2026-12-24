@@ -171,7 +171,7 @@ export const DOGS = [
     joy: true,
     name: 'Golden retriever',
     head: [0.28, -0.15],
-    size: 98,
+    size: 90,
     says: ['woof', 'arf', 'ruff'],
     leg: ['#e0a04a', '#e0a04a'],
     hips: [-0.21, 0.12],
