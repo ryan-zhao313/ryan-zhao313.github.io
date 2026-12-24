@@ -67,6 +67,7 @@ const row = (sr, ...parts) => {
   }
   return o;
 };
+const quiet = (d, k) => d.map(v => v * k);
 /** A croak: quick clicks, each ringing briefly at two notes like a frog's throat pouch. `rate` is clicks a second. */
 function croak(sr, { len, rate, low, high, ring = 0.006 }) {
   const n = Math.floor(len * sr),
@@ -384,6 +385,177 @@ export const HERD_CALLS = {
         }),
       ],
     ),
+  rabbit: sr =>
+    row(
+      sr,
+      [
+        0,
+        peep(sr, {
+          len: 0.11,
+          pitch: [
+            [0, 820],
+            [0.4, 1150],
+            [1, 960],
+          ],
+          loud: SOFT,
+        }),
+      ],
+      [
+        0.17,
+        peep(sr, {
+          len: 0.15,
+          pitch: [
+            [0, 880],
+            [0.5, 1270],
+            [1, 1000],
+          ],
+          loud: SOFT,
+        }),
+      ],
+    ),
+  panda: sr =>
+    peep(sr, {
+      len: 0.55,
+      pitch: [
+        [0, 400],
+        [0.2, 520],
+        [0.65, 490],
+        [1, 380],
+      ],
+      parts: [1, 0.35, 0.12],
+      wob: [13, 0.045, 0.5],
+    }),
+  redpanda: sr =>
+    row(
+      sr,
+      ...[0, 0.1, 0.2, 0.3, 0.42].map((t, i) => [
+        t,
+        quiet(
+          peep(sr, {
+            len: i === 4 ? 0.2 : 0.075,
+            pitch: [
+              [0, 980 - i * 35],
+              [0.35, 1330 - i * 60],
+              [1, 860 - i * 40],
+            ],
+            parts: [1, 0.3, 0.1],
+            loud: POP,
+          }),
+          0.75 + i * 0.06,
+        ),
+      ]),
+    ),
+  elephant: sr =>
+    peep(sr, {
+      len: 0.75,
+      pitch: [
+        [0, 300],
+        [0.18, 480],
+        [0.45, 640],
+        [0.7, 610],
+        [1, 430],
+      ],
+      parts: [1, 0.75, 0.5, 0.32, 0.18],
+      bright: [
+        [0, 0.2],
+        [0.35, 1],
+        [0.7, 0.9],
+        [1, 0.1],
+      ],
+      wob: [23, 0.018, 0.25],
+    }),
+  hen: sr =>
+    row(
+      sr,
+      ...[0, 0.15].map(t => [
+        t,
+        peep(sr, {
+          len: 0.08,
+          pitch: [
+            [0, 430],
+            [0.4, 540],
+            [1, 400],
+          ],
+          parts: [1, 0.5, 0.25],
+          loud: POP,
+        }),
+      ]),
+      [
+        0.31,
+        peep(sr, {
+          len: 0.34,
+          pitch: [
+            [0, 450],
+            [0.35, 780],
+            [0.7, 700],
+            [1, 480],
+          ],
+          parts: [1, 0.5, 0.25, 0.1],
+          wob: [34, 0.02, 0.35],
+        }),
+      ],
+      ...[0.74, 0.85].map(t => [
+        t,
+        quiet(
+          peep(sr, {
+            len: 0.07,
+            pitch: [
+              [0, 1700],
+              [0.4, 2250],
+              [1, 1800],
+            ],
+            parts: [1, 0.12],
+            loud: POP,
+          }),
+          0.45,
+        ),
+      ]),
+    ),
+  koala: sr =>
+    row(
+      sr,
+      [
+        0,
+        quiet(
+          peep(sr, {
+            len: 0.42,
+            pitch: [
+              [0, 210],
+              [1, 290],
+            ],
+            parts: [1, 0.5, 0.3],
+            wob: [24, 0.03, 0.75],
+            air: 0.4,
+          }),
+          0.8,
+        ),
+      ],
+      [
+        0.5,
+        peep(sr, {
+          len: 0.42,
+          pitch: [
+            [0, 400],
+            [0.25, 430],
+            [1, 270],
+          ],
+          parts: [1, 0.25, 0.08],
+          air: 0.12,
+        }),
+      ],
+    ),
+  giraffe: sr =>
+    peep(sr, {
+      len: 0.8,
+      pitch: [
+        [0, 250],
+        [0.3, 310],
+        [0.6, 285],
+        [1, 330],
+      ],
+      parts: [1, 0.4, 0.14],
+      wob: [6, 0.02, 0.2],
+    }),
 };
 const RASP = [62, 0.02, 0.4],
   bark = (sr, len, low, top, end, how) =>
@@ -429,7 +601,7 @@ export const DOG_BARKS = {
       [0.13, bark(sr, 0.16, 360, 600, 300)],
     ),
   yap: sr => bark(sr, 0.12, 460, 730, 410),
-  pup: sr => row(sr, [0, bark(sr, 0.1, 520, 780, 480, YIP)], [0.18, bark(sr, 0.12, 560, 860, 480, YIP)]),
+  pup: sr => row(sr, [0, bark(sr, 0.1, 450, 710, 420)], [0.2, bark(sr, 0.13, 480, 750, 390)]),
   tiny: sr => bark(sr, 0.09, 620, 980, 560, YIP),
   happy: sr =>
     row(
@@ -438,6 +610,80 @@ export const DOG_BARKS = {
       [0.14, bark(sr, 0.09, 620, 920, 560, YIP)],
       [0.28, bark(sr, 0.13, 660, 1020, 560, YIP)],
     ),
+  awoo: sr =>
+    peep(sr, {
+      len: 0.85,
+      pitch: [
+        [0, 340],
+        [0.22, 560],
+        [0.65, 610],
+        [1, 430],
+      ],
+      parts: [1, 0.35, 0.14],
+      wob: [6, 0.018, 0.15],
+      air: 0.08,
+    }),
+  rowf: sr =>
+    row(
+      sr,
+      [
+        0,
+        peep(sr, {
+          len: 0.2,
+          pitch: [
+            [0, 270],
+            [0.6, 340],
+            [1, 430],
+          ],
+          parts: [1, 0.4, 0.2],
+          wob: [28, 0.03, 0.6],
+          loud: [
+            [0, 0],
+            [0.7, 0.5],
+            [1, 0.4],
+          ],
+        }),
+      ],
+      [0.18, bark(sr, 0.17, 400, 660, 310)],
+    ),
+  quick: sr =>
+    row(sr, [0, bark(sr, 0.1, 400, 650, 360)], [0.15, bark(sr, 0.1, 420, 690, 370)], [0.3, bark(sr, 0.14, 430, 720, 340)]),
+  hey: sr => bark(sr, 0.17, 350, 620, 560),
+  boof: sr => bark(sr, 0.17, 230, 400, 200, { parts: [1, 0.4, 0.16], air: 0.3 }),
+  boofboof: sr =>
+    row(
+      sr,
+      [0, bark(sr, 0.14, 250, 420, 220, { parts: [1, 0.4, 0.16], air: 0.3 })],
+      [0.27, bark(sr, 0.18, 270, 470, 210, { parts: [1, 0.45, 0.2], air: 0.25 })],
+    ),
+  yipyip: sr =>
+    row(sr, [0, bark(sr, 0.09, 500, 780, 450)], [0.15, bark(sr, 0.09, 520, 820, 470)], [0.34, bark(sr, 0.12, 500, 760, 390)]),
+  grumble: sr =>
+    row(
+      sr,
+      [
+        0,
+        peep(sr, {
+          len: 0.28,
+          pitch: [
+            [0, 330],
+            [0.5, 370],
+            [1, 450],
+          ],
+          parts: [1, 0.4, 0.2],
+          wob: [32, 0.03, 0.8],
+          loud: [
+            [0, 0],
+            [0.6, 0.45],
+            [1, 0.3],
+          ],
+        }),
+      ],
+      [0.27, bark(sr, 0.13, 480, 760, 420)],
+    ),
+  squeak: sr => bark(sr, 0.11, 700, 900, 1180, YIP),
+  chatter: sr =>
+    row(sr, ...[0, 0.1, 0.2, 0.33].map((t, i) => [t, bark(sr, i === 3 ? 0.12 : 0.07, 600 + i * 25, 900 + i * 45, 560, YIP)])),
 };
 /** One paw on grass: only the rustle. */
 export const grass = sr => sniff(sr, 0.07, 1, 0.2);

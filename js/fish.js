@@ -117,21 +117,6 @@ export const FISH = [
     },
   ),
   F(
-    'butterknife',
-    'Butter Knife',
-    'Thin, polite, and always the last one left in the drawer.',
-    '#dfeaf0',
-    '#e9b46c',
-    { size: [26, 38], span: 0.19, pace: 1.5 },
-    d => {
-      d.line(d.back, 0.115, [-0.08, 0], [-0.26, d.wag * 0.4], [-0.44, d.wag]);
-      for (const x of [-0.2, -0.34]) d.oval('#fff3dc', x, d.wag * (x < -0.3 ? 0.72 : 0.32), 0.018, 0.018);
-      d.path(d.base, 'M-.12 -.075 L.24 -.12 Q.47 -.12 .47 .0 Q.46 .1 .3 .105 L-.12 .08 Q-.16 0 -.12 -.075Z');
-      d.clip(() => d.line('#b9ccd6', 0.02, [-0.1, 0.058], [0.2, 0.078], [0.44, 0.06]));
-      d.face(0.31, -0.035, 0.026);
-    },
-  ),
-  F(
     'marmalade',
     'Marmalade',
     'Sticks to the shallows. Leaves slightly sweeter than it arrived.',

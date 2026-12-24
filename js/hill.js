@@ -198,16 +198,29 @@ function scatter(w) {
   })).filter(f => onGrass(w, f.x, f.y));
   tufts = Array.from({ length: 34 }, () => ({ x: r() * w.W, y: r() * w.H, s: r.range(9, 14) })).filter(f => onGrass(w, f.x, f.y));
 }
-/** What each one does when a big bark goes off, and for how long. The first two stay put for it. */
+/** What each one does when a bark reaches it: the pose, how long it lasts, and how much faster it runs meanwhile. No speed means it stays put. */
 const ACTS = {
+  mayor: ['stomp', 0.9],
   gerald: ['honk', 0.85],
   sprint: ['hide', 1.2],
-  pincushion: ['roll', 1.3],
-  formal: ['slide', 1.2],
-  truffle: ['flutter', 1.1],
-  overtime: ['loop', 0.8],
+  nope: ['spring', 0.6, 1.5],
+  cloud: ['puff', 0.8, 1],
+  nap: ['stretch', 0.8, 1],
+  yuzu: ['toss', 0.9, 0.8],
+  fringe: ['charge', 1.1, 1.8],
+  formal: ['slide', 1.2, 1.4],
+  overtime: ['loop', 0.8, 1.2],
+  pincushion: ['roll', 1.3, 1.4],
+  truffle: ['flutter', 1.1, 1.2],
+  clover: ['spring', 0.6, 1.5],
+  monday: ['tumble', 2.7],
+  ember: ['rise', 2],
+  peanut: ['stomp', 1],
+  henrietta: ['flutter', 1.1, 1.2],
+  snooze: ['doze', 1.6],
+  stretch: ['crane', 1.2, 1],
 };
-const staying = o => o.act && (o.act.kind === 'honk' || o.act.kind === 'hide');
+const staying = o => o.act && !o.act.speed;
 /** How far a bark carries, which is also the size of its circle. */
 const reachOf = (w, power) => lerp(105, Math.min(180, w.W * 0.27), power);
 /** `power` is 0 for a quick tap, which nudges whoever is close, and up to 1 for a long hold, which sends a whole group running. */
@@ -217,7 +230,8 @@ function bark(w, power) {
   barks.push({ x: dog.x, y: dog.y, t: 0, r: R });
   says();
   if (power > 0.6) setTimeout(says, 190);
-  let woke = false;
+  let woke = false,
+    heard;
   for (const o of herd) {
     const x = o.x - dog.x,
       y = o.y - dog.y,
@@ -232,44 +246,56 @@ function bark(w, power) {
     o.panic = 1;
     o.flee = [Math.cos(a), Math.sin(a)];
     o.rush = Math.max(o.rush ?? 0, (power ? 0.35 + 0.65 * power * Math.sqrt(1 - d / R) : 0.3) * (o.sp.id === 'mayor' ? 0.4 : 1));
-    if (power > 0.25 && !o.act) {
-      if (o.sp.build === 'frog') {
-        o.vx = o.flee[0] * 190;
-        o.vy = o.flee[1] * 190;
-        o.leap = 0;
-        o.reach = 150;
-        o.owe = -150;
-      } else {
-        const [kind, time] = ACTS[o.sp.id] ?? ['jump', 0.42];
-        o.act = { kind, time, t: -d / 1400 };
-      }
+    if (o.act || o.t - (o.acted ?? -9) < 2.5) continue;
+    o.acted = o.t;
+    if (o.sp.id !== 'gerald' && !(heard?.d < d)) heard = { o, d };
+    if (o.sp.build === 'frog') {
+      const v = lerp(130, 190, power);
+      o.vx = o.flee[0] * v;
+      o.vy = o.flee[1] * v;
+      o.leap = 0;
+      o.reach = v * 0.8;
+      o.owe = -v * 0.8;
+    } else {
+      const [kind, time, speed] = ACTS[o.sp.id];
+      o.act = { kind, time, speed, t: -d / 1400 };
+      if (kind === 'tumble') o.side = Math.sign(o.flee[0]) || 1;
     }
   }
+  if (heard) setTimeout(() => sound.fx('voice', heard.o.sp.build ?? heard.o.sp.id), 260);
   if (woke) setTimeout(() => sound.fx('wake'), 340);
 }
-/** How a reaction moves the drawing: sideways, up, and round. */
+/** How far round a somersault is, from 0 to 1, with a moment to curl up first and to sit back down after. */
+const rolled = k => 0.35 * clamp((k - 0.14) / 0.7) + 0.65 * smooth(0.14, 0.84, k);
+/* How each reaction moves the drawing: `x` sideways, `z` up, `turn` round, `wide` and `tall` stretch it. `k` runs from 0 to 1, and `arc` up and back down. */
+const POSES = {
+  honk: (k, arc, L) => ({ z: Math.abs(Math.sin(k * TAU)) * L * 0.12 }),
+  hide: () => ({ tuck: true }),
+  stomp: (k, arc, L) => ({ z: Math.abs(Math.sin(k * TAU * 1.5)) * L * 0.1, turn: Math.sin(k * TAU * 1.5) * 0.09 }),
+  spring: (k, arc, L, o) => ({ z: arc * L * 0.75, turn: -Math.cos(k * Math.PI) * 0.35 * arc * o.side }),
+  puff: (k, arc, L) => ({ z: arc * L * 0.22, wide: 1 + arc * 0.28, tall: 1 + arc * 0.24 }),
+  stretch: (k, arc) => ({ wide: 1 + arc * 0.24, tall: 1 - arc * 0.16 }),
+  toss: (k, arc) => ({ toss: arc }),
+  charge: (k, arc, L, o) => ({ x: k < 0.35 && !calm ? Math.sin(k * 90) * 1.8 : 0, turn: Math.min(1, arc * 2) * 0.13 * o.side }),
+  slide: (k, arc, L, o) => ({ z: -Math.min(1, arc * 3) * L * 0.13, turn: Math.min(1, arc * 3) * 1.3 * o.side, still: true }),
+  loop: (k, arc, L, o) => ({ x: Math.sin(k * TAU) * L * 0.5 * o.side, z: (1 - Math.cos(k * TAU)) * L * 0.4 }),
+  roll: (k, arc, L, o) => ({ turn: k * TAU * 3 * o.side, tuck: true }),
+  tumble: (k, arc, L, o) => ({
+    turn: rolled(k) * TAU * o.side,
+    tuck: smooth(0, 0.24, k) * (1 - smooth(0.76, 0.98, k)),
+    still: true,
+  }),
+  rise: (k, arc, L, o) => {
+    const up = smooth(0, 0.28, k) * (1 - smooth(0.7, 0.98, k));
+    return { tuck: up, foot: -0.16 * L * up * o.side, still: true };
+  },
+  doze: () => ({ asleep: true }),
+  crane: (k, arc) => ({ wide: 1 - arc * 0.06, tall: 1 + arc * 0.16 }),
+  flutter: (k, arc, L, o) => ({ z: arc * L * 0.6 + Math.sin(o.t * 26) * 2 * arc, still: true }),
+};
 function pose(o, L) {
-  const k = o.act ? clamp(o.act.t / o.act.time) : 0,
-    arc = Math.sin(k * Math.PI),
-    kind = k && o.act.kind;
-  return {
-    x: kind === 'loop' ? Math.sin(k * TAU) * L * 0.5 * o.side : 0,
-    z:
-      kind === 'jump'
-        ? arc * L * 0.34
-        : kind === 'flutter'
-          ? arc * L * 0.6 + Math.sin(o.t * 26) * 2 * arc
-          : kind === 'loop'
-            ? (1 - Math.cos(k * TAU)) * L * 0.4
-            : kind === 'honk'
-              ? Math.abs(Math.sin(k * TAU)) * L * 0.12
-              : kind === 'slide'
-                ? -Math.min(1, arc * 3) * L * 0.13
-                : 0,
-    turn: kind === 'roll' ? k * TAU * 3 * o.side : kind === 'slide' ? Math.min(1, arc * 3) * 1.3 * o.side : 0,
-    tuck: kind === 'roll' || kind === 'hide',
-    still: kind === 'slide' || kind === 'flutter',
-  };
+  const k = o.act ? clamp(o.act.t / o.act.time) : 0;
+  return { x: 0, z: 0, turn: 0, foot: 0, wide: 1, tall: 1, ...(k && POSES[o.act.kind](k, Math.sin(k * Math.PI), L, o)) };
 }
 /** The dog on its own, showing off one trick after another. At night a moon behind it keeps a dark coat visible on the dark card. */
 function tricks(w, dog = breed) {
@@ -450,8 +476,9 @@ function wander(w, o, dt, group) {
     cy = o.y - pen.y,
     cd = Math.hypot(cx, cy) || 1;
   if (o.rush) {
-    ax += o.flee[0] * o.rush * 1100 * o.sp.speed;
-    ay += o.flee[1] * o.rush * 1100 * o.sp.speed;
+    const push = o.rush * 1100 * o.sp.speed * (o.act?.speed ?? 1);
+    ax += o.flee[0] * push;
+    ay += o.flee[1] * push;
   }
   const by = o.sp.build !== 'bee' && o.sp.build !== 'frog' && nearFence(o.x, o.y);
   if (by?.d < THICK + o.sp.len * 0.6 + 30 && o.vx * by.nx + o.vy * by.ny < 0) {
@@ -523,7 +550,7 @@ function step(o, dt, ax, ay) {
   o.vx = (o.vx + ax * dt) * drag;
   o.vy = (o.vy + ay * dt) * drag;
   const v = Math.hypot(o.vx, o.vy),
-    top = o.home ? 45 : 175 * o.sp.speed * (1 + o.rush);
+    top = o.home ? 45 : 175 * o.sp.speed * (1 + o.rush) * (o.act?.speed ?? 1);
   if (v > top) {
     o.vx *= top / v;
     o.vy *= top / v;
@@ -607,6 +634,12 @@ function moveAnimal(w, o, dt, group) {
     o.vx *= Math.exp(-dt * 9);
     o.vy *= Math.exp(-dt * 9);
     if (o.act.kind === 'honk') o.side = Math.sign(dog.x - o.x) || 1;
+    if (o.act.kind === 'tumble') {
+      const { t, time } = o.act,
+        v = ((rolled(t / time) - rolled((t - dt) / time)) * TAU * 0.26 * sizeOf(o)) / dt;
+      o.vx = o.flee[0] * v;
+      o.vy = o.flee[1] * v;
+    }
   } else if (!o.asleep) [ax, ay] = wander(w, o, dt, group);
   if (!o.home) keepApart(o, dt);
   step(o, dt, ax, ay);
@@ -845,12 +878,18 @@ const scene = {
       c.translate(o.x, o.y);
       const act = pose(o, L),
         up = lift(o, L) + act.z;
+      c.translate(act.foot, 0);
       contact(c, L - Math.max(0, up) * 0.4, pal.shade, 0.27, 0.13);
-      c.translate(act.x, -L * 0.36 - (o.z ?? 0) - up);
+      c.translate(act.x - act.foot, -L * 0.36 - (o.z ?? 0) - up);
       if (act.turn) {
         c.translate(0, L * 0.1);
         c.rotate(act.turn);
         c.translate(0, -L * 0.1);
+      }
+      if (act.wide !== 1) {
+        c.translate(0, L * 0.36);
+        c.scale(act.wide, act.tall);
+        c.translate(0, -L * 0.36);
       }
       if (o === dog && charge) {
         c.translate(charge === 1 && !calm ? Math.sin(w.t * 50) * 1.2 : 0, L * 0.36);
@@ -862,10 +901,11 @@ const scene = {
         drawBeast(c, o.sp, o.t, L, {
           walk: act.still ? 0 : clamp((v - 3) / 25),
           tuck: act.tuck,
+          toss: act.toss,
           step: o.step,
           face: o.face,
           leap: o.leap,
-          asleep: o.asleep,
+          asleep: o.asleep || act.asleep,
           happy: (o.home && all) || o.cheer > 0,
         });
       c.restore();
