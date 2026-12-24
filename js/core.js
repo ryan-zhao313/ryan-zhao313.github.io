@@ -475,12 +475,19 @@ export function stage(name, scene) {
     const cw = front.clientWidth,
       ch = front.clientHeight,
       oldW = world.W,
-      oldH = world.H;
+      oldH = world.H,
+      oldS = world.scale;
     const s = Math.max(Math.min(cw, ch) < 520 ? (scene.near ?? 0.6) : 0.6, Math.sqrt((cw * ch) / (1440 * 900)));
     world.scale = s;
     world.W = cw / s;
     world.H = ch / s;
     world.tall = ch > cw * 1.05;
+    // How much there is goes by the device, so a narrow window on a computer still gets everything.
+    world.small = world.tall && Math.min(screen.width, screen.height) < 520;
+    if (oldW) {
+      P.x *= oldS / s;
+      P.y *= oldS / s;
+    }
     // On a phone the caption, two lines of it, and the tabs cover the bottom.
     const tabs = document.getElementById('places')?.getBoundingClientRect().top ?? 0;
     world.floor = tabs > ch / 2 ? (tabs - 78) / s : world.H;

@@ -1,6 +1,7 @@
-import { stage, clamp, lerp, angleTo, TAU, sound, rng, calm, signal } from './core.js';
+import { stage, clamp, lerp, angleTo, smooth, TAU, sound, rng, calm, signal } from './core.js';
 import { contact, dim } from './scenery.js';
 import { SHIP_KINDS, PAPER, drawShip } from './ships.js';
+import { drawWhale, drawWhaleShark } from './whales.js';
 import { store } from './math.js';
 import { FISH, HERD, drawFish, upright, drawBeast, drawDog, dogToday, pace, starDot, LANDED, lift } from './creatures.js';
 
@@ -11,6 +12,9 @@ let letters = [],
   hot = -1,
   ships = [],
   sea = null,
+  whale = null,
+  shark = null,
+  quiet = 9,
   paper = null;
 
 const scene = {
@@ -25,7 +29,7 @@ const scene = {
       );
     }),
   shape(w) {
-    const R = w.tall ? Math.min(w.W * 0.205, w.H * 0.115) : Math.min(w.W * 0.125, w.H * 0.2);
+    const R = w.tall ? Math.min(w.W * 0.205, w.H * 0.115) : Math.min(w.W * 0.21 - 122, w.H * 0.2);
     const at = w.tall
       ? [
           [0.26, 0.52],
@@ -136,13 +140,16 @@ const scene = {
     scene.layout(w);
     chart(w);
     ships = [];
+    whale = shark = null;
+    quiet = 6 + Math.random() * 6;
     const others = r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i).filter(i => i !== PAPER));
-    for (const kind of [PAPER, ...others.slice(0, w.tall ? 1 : 2)])
+    for (const kind of [PAPER, ...others.slice(0, w.small ? 1 : 2)])
       ships.push({ kind, t: r() * 9, v: 0, a: r() < 0.5 ? 0 : Math.PI, face: 1, side: 1, ...berth(w, kind === PAPER) });
   },
   resized(w) {
     scene.layout(w);
     chart(w);
+    whale = shark = null;
     for (const o of ships) Object.assign(o, berth(w, o.kind === PAPER), { way: null });
   },
   press(w) {
@@ -184,7 +191,10 @@ const scene = {
       drawFish(c, f.sp, f.t, L, { roll: f.roll });
       c.restore();
     }
+    visitors(w, dt);
+    if (shark) glide(w, shark, dt);
     for (const o of ships) sail(w, o, dt);
+    if (whale) surface(w, whale, dt);
     paper.style.transform = `translate(${ships[0].x * w.scale}px, ${ships[0].y * w.scale}px) translate(-50%, -60%)`;
     const crew = [];
     isles.forEach((k, i) => {
@@ -372,7 +382,7 @@ function basin(w) {
 }
 function berth(w, stays) {
   const spots = (stays ? basin(w) : sea.free.flatMap((ok, i) => (ok ? [i] : []))).map(sea.at).filter(p => seen(w, p)),
-    clear = spots.filter(p => ships.every(q => gap(p, q) > 150)),
+    clear = spots.filter(p => afloat().every(q => gap(p, q) > 150)),
     list = clear.length ? clear : spots;
   const nowhere = stays ? { x: w.W / 2, y: w.H - 70 } : { x: -OUT, y: w.H / 2 };
   return { stays, ...(list[Math.floor(Math.random() * list.length)] ?? nowhere) };
@@ -380,7 +390,7 @@ function berth(w, stays) {
 /** The way to somewhere far off, round the islands and the other ships. */
 function route(w, o) {
   const { cols, rows, at, free } = sea,
-    others = ships.filter(q => q !== o),
+    others = o.deep ? [] : afloat().filter(q => q !== o),
     start = free.reduce((best, ok, i) => (ok && (best < 0 || gap(at(i), o) < gap(at(best), o)) ? i : best), -1);
   if (start < 0) return [];
   const clear = i =>
@@ -388,7 +398,7 @@ function route(w, o) {
       (!o.stays || seen(w, at(i))) &&
       others.every(q => {
         const d = gap(at(i), q);
-        return d > 125 || d > gap(o, q) + 8;
+        return d > (q === whale ? 180 : 125) || d > gap(o, q) + 8;
       }),
     from = new Map([[start, -1]]),
     queue = [start];
@@ -416,14 +426,101 @@ function route(w, o) {
   for (; i !== -1; i = from.get(i)) way.unshift(at(i));
   return way.slice(1);
 }
+/** Now and then something big comes by: a whale up for air, or a whale shark passing underneath. */
+function visitors(w, dt) {
+  if (whale || shark || (quiet -= dt) > 0) return;
+  quiet = 18 + Math.random() * 22;
+  const L = w.small ? 135 : 190,
+    /* Room for all of it, with its spray clear of the title. */
+    spots = sea.free
+      .flatMap((ok, i) => (ok ? [sea.at(i)] : []))
+      .filter(
+        p =>
+          p.x > L * 0.6 &&
+          p.x < w.W - L * 0.6 &&
+          p.y > L * 0.75 &&
+          [-0.55, -0.3, 0.3, 0.55].every(
+            k => w.landAt(p.x + L * k, p.y) < -0.25 && w.landAt(p.x + L * k, p.y - L * 0.25) < -0.1,
+          ) &&
+          letters.every(
+            l => Math.abs(l.hx - p.x) > l.r + L * 0.5 || l.hy + l.size * 0.6 < p.y - L * 0.55 || l.hy - l.size * 0.5 > p.y + 20,
+          ) &&
+          isles.every(
+            k =>
+              Math.abs(p.x - k.x) > 80 / w.scale + L * 0.5 ||
+              p.y < k.y + k.R - 30 / w.scale ||
+              p.y > k.y + k.R + 30 / w.scale + L * 0.55,
+          ) &&
+          ships.every(q => gap(p, q) > 170),
+      );
+  if (spots.length && lastSeen !== 'whale') {
+    lastSeen = 'whale';
+    whale = { ...spots[Math.floor(Math.random() * spots.length)], L, t: 0, face: Math.random() < 0.5 ? 1 : -1 };
+    return;
+  }
+  lastSeen = 'shark';
+  const o = { ...berth(w, !w.small), deep: true, L: w.small ? 150 : 250, t: 0, show: 0 };
+  o.way = route(w, o);
+  if (o.way.length < 6) return;
+  const to = o.way[4];
+  o.a = Math.atan2(to.y - o.y, across(to.x - o.x));
+  shark = o;
+}
+const afloat = () => (whale ? [...ships, whale] : ships);
+let lastSeen = '';
+/** Comes up, blows, sinks, then waves its tail on the way down. */
+function surface(w, o, dt) {
+  const c = w.ctx,
+    was = o.t;
+  o.t += dt;
+  const t = o.t,
+    up = smooth(1.2, 2.9, t) - smooth(8.4, 10, t),
+    dive = smooth(7.8, 9.6, t),
+    tail = smooth(2.2, 3.5, t) * 0.55 + smooth(8.4, 9.8, t) * 0.45 - smooth(11.8, 13.4, t),
+    under = smooth(0, 1.4, t) - smooth(13, 14.2, t);
+  for (const at of [1.5, 9.4, 12.8]) if (was < at && t >= at) w.splash(o.x, o.y, o.L * 0.3);
+  if (was < 3.4 && t >= 3.4) sound.fx('spout');
+  c.save();
+  c.translate(o.x, o.y);
+  c.fillStyle = w.pal.shade;
+  c.globalAlpha = under;
+  c.beginPath();
+  c.ellipse(0, o.L * 0.04, o.L * 0.5 * (0.5 + under * 0.5), o.L * 0.11, 0, 0, TAU);
+  c.fill();
+  c.globalAlpha = 1;
+  c.scale(o.face, 1);
+  drawWhale(c, t, o.L, { up, dive, tail, spout: smooth(3.3, 3.9, t) - smooth(6.4, 7.2, t) });
+  c.restore();
+  if (t > 14.2) whale = null;
+}
+/** Swims under the ships, up out of the deep and back down into it. */
+function glide(w, o, dt) {
+  const c = w.ctx;
+  o.t += dt;
+  while (o.way.length && gap(o, o.way[0]) < 60) o.way.shift();
+  if (o.way.length) o.a += clamp(angleTo(o.a, Math.atan2(o.way[0].y - o.y, across(o.way[0].x - o.x))), -1, 1) * dt * 1.1;
+  o.x += Math.cos(o.a) * 42 * dt;
+  o.y += Math.sin(o.a) * 42 * dt;
+  if (o.x < -OUT) o.x += sea.span;
+  else if (o.x > w.W + OUT) o.x -= sea.span;
+  const land = Math.max(...[-0.4, 0, 0.45].map(k => w.landAt(o.x + Math.cos(o.a) * o.L * k, o.y + Math.sin(o.a) * o.L * k)));
+  o.show = lerp(o.show, o.way.length > 2 ? clamp(-land * 4) : 0, Math.min(1, dt * 1.5));
+  c.save();
+  c.globalAlpha = o.show * 0.62;
+  c.translate(o.x, o.y);
+  c.rotate(o.a);
+  drawWhaleShark(c, o.t, o.L);
+  c.restore();
+  if (o.way.length < 3 && o.show < 0.02) shark = null;
+}
 /** Sails slowly round the page, giving way to any ship ahead. The paper boat is a way in, so it never sails out of sight. */
 function sail(w, o, dt) {
   const c = w.ctx,
-    L = w.tall ? 62 : 78;
+    L = w.small ? 62 : 78;
   o.t += dt;
   o.wait = (o.wait ?? 0) - dt;
-  const ahead = ships.some(
-    q => q !== o && gap(o, q) < 135 && across(q.x - o.x) * Math.cos(o.a) + (q.y - o.y) * Math.sin(o.a) > 0,
+  const ahead = afloat().some(
+    q => q !== o && gap(o, q) < (q === whale ? 190 : 135) && across(q.x - o.x) * Math.cos(o.a) + (q.y - o.y) * Math.sin(o.a) > 0,
   );
   if ((!o.way?.length || ahead) && o.wait < 0) {
     o.way = route(w, o);

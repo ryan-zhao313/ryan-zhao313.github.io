@@ -1,4 +1,6 @@
 /* Paws in water, worked out sample by sample: a slap of spray, then a crowd of small air bubbles. */
+import { lerp } from './math.js';
+
 const any = (a, b) => a + Math.random() * (b - a);
 /** Tiny bursts of noise, each through its own narrow filter: spray and wet fur. */
 function grains(d, sr, count, when, tone, decay, vol) {
@@ -105,6 +107,34 @@ export const WET = {
     return d;
   },
 };
+/** A whale blowing: a soft rush of air and spray that thins out into mist. */
+export function spout(sr) {
+  const n = Math.round(sr * 2.3),
+    d = new Float32Array(n);
+  let low = 0,
+    lower = 0,
+    base = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr,
+      after = Math.max(0, t - 0.5),
+      rush = Math.min(1, t / 0.22) ** 2 * (0.86 * Math.exp(-after * 2.6) + 0.14 * Math.exp(-after * 1.1));
+    low += (Math.random() * 2 - 1 - low) * 0.3;
+    lower += (low - lower) * lerp(0.42, 0.2, Math.min(1, after));
+    base += (lower - base) * 0.06;
+    d[i] = (lower - base) * rush * 0.8;
+  }
+  /* A little spray, gone before the air is. */
+  grains(
+    d,
+    sr,
+    36,
+    () => 0.3 + Math.random() * 0.6,
+    () => any(900, 2400),
+    () => any(0.006, 0.016),
+    () => any(0.03, 0.12),
+  );
+  return d.map((v, i) => v * Math.min(1, (n - i) / (sr * 0.9)));
+}
 /** Scaled so that the loudest twentieth of a second is the same for every sound. */
 export function even(d, sr) {
   const w = Math.floor(sr / 20);

@@ -29,8 +29,8 @@ let fish = [],
   bits = [];
 
 /** How far down fish may swim and lines may land, clear of the caption. */
-const deepest = w => (w.tall ? w.floor - 12 : w.H - 78 / w.scale);
-const crowd = w => (w.tall ? 5 : w.H * w.scale < 520 ? 7 : 11);
+const deepest = w => Math.min(w.floor - 12, w.H - 78 / w.scale);
+const crowd = w => (w.small ? 5 : w.H * w.scale < 520 ? 7 : 11);
 const inLake = (w, x, y) => w.landAt(x, y) < -0.09 && Math.hypot((x - boat.x) / 104, (y - boat.y + 14) / 72) > 1;
 function pickSpecies(w) {
   const out = FISH.filter(
@@ -56,7 +56,7 @@ function newFish(w, sp = pickSpecies(w)) {
   return {
     sp,
     size,
-    L: clamp(28 + size * 1.02, 34, w.tall ? 115 : 185),
+    L: clamp(28 + size * 1.02, 34, w.small ? 115 : 185),
     x: at.x,
     y: at.y,
     a: Math.random() * TAU,
@@ -724,15 +724,15 @@ const scene = {
   shape(w, r) {
     dock.x = boat.x = w.W / 2;
     dock.y = boat.y = w.floor * (w.tall ? 0.56 : 0.6);
-    w.isles = Array.from({ length: w.tall ? 0 : r.int(0, 1) }, () => ({
+    w.isles = Array.from({ length: w.small ? 0 : r.int(0, 1) }, () => ({
       x: r() < 0.5 ? r.range(0.22, 0.32) : r.range(0.68, 0.78),
       y: r.range(0.3, 0.5),
       r: r.range(60, 95),
     }));
   },
   land(x, y, w, n) {
-    // An upright phone is small, so the water runs nearly to every edge, on under the caption and the tabs.
-    const bank = w.tall ? 3.2 : 1,
+    // The narrower the window, the closer the water runs to its sides. On a phone it goes on under the caption and the tabs.
+    const bank = lerp(3.2, 1, smooth(0.6, 1.2, w.W / w.H)),
       top = w.tall ? 8 : 10,
       end = w.tall ? w.H + 34 : w.floor + 20,
       e = Math.min(x * bank, (w.W - x) * bank, (y + top) * 1.1, (end - y) * 1.1) / Math.min(w.W, w.H);
@@ -748,7 +748,7 @@ const scene = {
       f.fade = 1;
       fish.push(f);
     }
-    pads = Array.from({ length: w.tall ? 3 : 5 }, () => w.spot(-0.2, -0.1))
+    pads = Array.from({ length: w.small ? 3 : 5 }, () => w.spot(-0.2, -0.1))
       .flatMap(p =>
         Array.from({ length: w.r.int(1, 3) }, () => ({
           x: p.x + w.r.range(-50, 50),
@@ -772,6 +772,14 @@ const scene = {
       o.x *= kx;
       o.y *= ky;
     }
+    for (const p of pads) p.dry = w.landAt(p.x, p.y) > -0.08 || Math.hypot(p.x - boat.x, p.y - boat.y) < 150;
+    for (const f of fish)
+      if (!(f === guest && mode === 'land') && !inLake(w, f.x, f.y))
+        Object.assign(
+          f,
+          w.spot(-1, -0.25, (x, y) => y < deepest(w) - 60 && inLake(w, x, y)),
+        );
+    while (fish.length < crowd(w)) fish.push(newFish(w));
     if (mode !== 'show' && mode !== 'land') {
       drop();
       mode = 'idle';
@@ -849,7 +857,7 @@ const scene = {
     const c = w.ctx;
     for (const f of fish) drawSwimmer(w, f);
     if (mode === 'reel') drawRipples(w);
-    for (const p of pads) drawPad(c, p);
+    for (const p of pads) if (!p.dry) drawPad(c, p);
     const back = mode === 'aim' ? Math.min(1, reach / 420) : 0;
     const ux = Math.cos(yaw),
       uy = Math.sin(yaw),
