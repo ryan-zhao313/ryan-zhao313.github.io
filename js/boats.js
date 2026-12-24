@@ -1,5 +1,5 @@
 import { puffy } from './puffy.js';
-import { TAU } from './math.js';
+import { TAU, store } from './math.js';
 
 const oval = (p, col, x, y, rx, ry, rot = 0) => {
   p.fillStyle = col;
@@ -144,7 +144,14 @@ const BOATS = [
     },
   },
 ];
-export const BOAT_KINDS = BOATS.length;
+/** A random boat for this visit, but never the one from last time. */
+export function nextBoat() {
+  const was = store.get('localStorage', 'pib-boat', -1),
+    others = BOATS.map((_, i) => i).filter(i => i !== was),
+    kind = others[Math.floor(Math.random() * others.length)];
+  store.set('localStorage', 'pib-boat', kind);
+  return kind;
+}
 const FRONT = [-1.3, -0.72, 1.05, 0.45];
 
 /** The far side and the inside, for whoever sits in it to be drawn over. */
