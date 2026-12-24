@@ -25,13 +25,13 @@ const flying = (b, x, y, a) => ({ x, y, vx: Math.cos(a), vy: Math.sin(a), by: b.
 export const LESSONS = [
   { name: 'Steer', text: 'WASD or the arrow keys. Esc pauses.', rows: ['........', '........', '..P.....', '........', '........'],
     over(c, b) { const { x, y } = b.me; for (const a of [0, 1, 2, 3]) arrow(c, x + Math.cos(a * TAU / 4) * 58, y + Math.sin(a * TAU / 4) * 50, a * TAU / 4); key(c, 'W', 244, 84); ['A', 'S', 'D'].forEach((k, i) => key(c, k, 210 + i * 34, 120)); } },
-  { name: 'Throw', sign: '●', text: 'Aim with the mouse and click, or press Enter.', rows: ['........', '......d.', '........', '.P......', '........'],
-    under(c, b) { dots(c, b.me.x + 26, b.me.y - 10, 236, 70); }, over(c, b) { drawPebble(c, flying(b, 160, 100, b.me.aim), this.pal, 0); clicker(c, 268, 158); } },
+  { name: 'Throw', sign: '●', text: 'Aim with the mouse and click. No mouse? Space aims for you.', rows: ['........', '......d.', '........', '.P......', '........'],
+    under(c, b) { dots(c, b.me.x + 26, b.me.y - 10, 236, 70); }, over(c, b) { drawPebble(c, flying(b, 160, 100, b.me.aim), this.pal, 0); clicker(c, 268, 158); key(c, 'Space', 190, 164, 66); } },
   { name: 'Bounce', text: 'Shots bounce once. They can sink you too!', rows: ['########', '........', '........', '.P.##.c.', '...##...'],
     under(c) { dots(c, 78, 122, 160, 47); dots(c, 160, 47, 240, 120); }, over(c, b) { drawPebble(c, flying(b, 210, 93, .74), this.pal, 0); } },
-  { name: 'Urchin', sign: '✹', text: 'Space drops one. It explodes, breaking crates and clearing lilies.', rows: ['.....l..', '.....x..', '.P...x..', '.....x..', '.....l..'],
+  { name: 'Urchin', sign: '✹', text: 'E drops one. It explodes, breaking crates and clearing lilies.', rows: ['.....l..', '.....x..', '.P...x..', '.....x..', '.....l..'],
     under(c) { c.fillStyle = 'rgba(255,201,60,.35)'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([8, 7]); c.beginPath(); c.arc(176, 100, BLAST, 0, TAU); c.fill(); c.stroke(); c.setLineDash([]); },
-    over(c) { drawUrchin(c, { x: 176, y: 100, t: 1, mine: true }, .2); key(c, 'Space', 56, 164, 66); } },
+    over(c) { drawUrchin(c, { x: 176, y: 100, t: 1, mine: true }, .2); key(c, 'E', 56, 164); } },
 ];
 export function drawLesson(c, lesson, boat, pal) {
   const b = new Battle(lesson), it = { ...lesson, pal }, aims = { Throw: Math.atan2(-80, 200), Bounce: Math.atan2(-93, 100) }; b.me.boat = boat; b.me.aim = aims[lesson.name] ?? 0; for (const f of b.foes) f.aim = Math.PI;

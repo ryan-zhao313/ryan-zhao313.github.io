@@ -113,9 +113,9 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .fleet .top button.name { font: 650 1rem/1 Rethink, sans-serif; border: 0; position: relative; }
 #ponds { position: absolute; inset: 0; overflow: auto; touch-action: pan-y; padding: 88px max(18px, env(safe-area-inset-right)) 40px max(18px, env(safe-area-inset-left)); }
 #ponds h2 { font: clamp(2.2rem, 5vw, 3.4rem)/1 Bagel, sans-serif; text-align: center; color: #fff; -webkit-text-stroke: 8px #0d3742; paint-order: stroke fill; }
-#ponds .menu { display: flex; gap: 10px; justify-content: center; margin: 16px 0 24px; }
+#ponds .menu, #ponds .stages { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } #ponds .menu { max-width: 1060px; margin: 20px auto 18px; } #ponds .stages { margin-right: auto; }
 #ponds .menu button { font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; box-shadow: 0 4px 0 var(--edge); min-height: 48px; padding: 0 20px; display: flex; align-items: center; gap: 8px; }
-#ponds .menu button:hover { background: var(--hover); } #ponds .menu button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+#ponds .menu button:enabled:hover { background: var(--hover); } #ponds .menu button:enabled:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
 #ponds .menu canvas { width: 54px; margin: 0 0 0 -12px; border-radius: 12px; background: #2fb0f0; }
 #sheet { margin: auto; width: min(760px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; border: 0; border-radius: 28px; padding: 26px; background: var(--paper); color: var(--ink); text-align: center; }
 #sheet::backdrop { background: rgba(13, 55, 66, .45); }
@@ -125,10 +125,25 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .lessons h3 { font: 1.3rem/1 Bagel, sans-serif; margin-top: 10px; } .lessons b { color: var(--press); font-family: Rethink, sans-serif; } .lessons p { margin-top: 4px; font-weight: 600; text-wrap: balance; }
 #boats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
 #boats button { font: 700 1rem/1.2 Rethink, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 18px; padding: 8px 8px 14px; }
-#boats canvas { width: 100%; display: block; border-radius: 12px; background: #2fb0f0; margin-bottom: 10px; } #boats button:hover { background: var(--hover); } #boats button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#boats canvas { width: 100%; display: block; border-radius: 12px; background: #2fb0f0; margin-bottom: 10px; } #boats button:enabled:hover { background: var(--hover); } #boats button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#boats button:disabled { cursor: default; } #boats button:disabled canvas { filter: brightness(0) opacity(.35); background: none; } #boats small { display: block; font-size: .95rem; font-weight: 600; color: var(--soft); margin-top: 3px; }
+#ponds .stages button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink), 0 4px 0 var(--edge); }
+#ponds .stages button:disabled { cursor: default; background: #d3e3e4; }
+@media (max-width: 600px) { #ponds .stages { margin: 0; width: 100%; } }
+.lock svg { width: 24px; display: block; } #ponds li { position: relative; }
+#ponds li .lock { position: absolute; left: 0; right: 0; top: 10px; aspect-ratio: 5 / 3; margin: 0 10px; display: grid; place-items: center; z-index: 1; } #ponds li .lock svg { width: 46px; }
+#boats .lock { position: absolute; top: 10px; right: 10px; } #boats button { position: relative; }
+.prize { position: relative; width: 230px; height: 161px; margin: 16px auto 0; border-radius: 18px; overflow: hidden; background: #2fb0f0; }
+.prize::before { content: ''; position: absolute; inset: -60%; background: repeating-conic-gradient(#ffc93c 0 12deg, #ffdf80 12deg 24deg); opacity: 0; animation: shine .35s .9s ease-out forwards, turn 16s linear infinite; }
+.fleet #card .prize canvas { position: relative; width: 100%; filter: brightness(0) opacity(.45); animation: reveal .5s .9s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.prize .lock { position: absolute; inset: 0; display: grid; place-items: center; animation: rattle .4s 2, unlock .3s .85s ease-in forwards; } .prize .lock svg { width: 58px; }
+@media (prefers-reduced-motion: reduce) { .prize::before { animation: shine .01ms .9s forwards !important; } }
+@keyframes shine { to { opacity: 1; } } @keyframes turn { to { rotate: 1turn; } } @keyframes rattle { 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+@keyframes reveal { from { filter: brightness(0) opacity(.45); scale: .8; } to { filter: none; scale: 1; } } @keyframes unlock { to { opacity: 0; translate: 0 40px; } }
 #ponds ol { list-style: none; padding: 0; margin: 0 auto; max-width: 1060px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 18px; }
 #ponds li button { width: 100%; height: 100%; font: 700 1.05rem/1.2 Rethink, sans-serif; color: var(--ink); text-align: left; background: var(--paper); border: 0; border-radius: 16px; padding: 10px 10px 12px; box-shadow: 0 4px 0 var(--edge); touch-action: manipulation; transition: background-color .16s, translate .11s ease-out, box-shadow .11s ease-out; }
-#ponds li button:hover { background: var(--hover); } #ponds li button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+#ponds li button:enabled:hover { background: var(--hover); } #ponds li button:enabled:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+#ponds li button:disabled { cursor: default; background: #d3e3e4; } #ponds li button:disabled canvas { filter: grayscale(1); opacity: .4; }
 #ponds canvas { width: 100%; height: auto; display: block; border-radius: 9px; margin-bottom: 9px; }
 #ponds small { display: block; font-size: .95rem; font-weight: 600; color: var(--soft); margin-top: 3px; }
 .fleet #card { padding-top: 26px; z-index: 2; } .fleet #card p { margin-top: 8px; font-weight: 600; }
@@ -136,6 +151,8 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .fleet #card:not(.tabbed) .main:focus-visible { outline: none; box-shadow: 0 5px 0 var(--press-edge); }
 #card .also { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
 #card .also button { position: relative; font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: none; border: 2px solid var(--ghost); border-radius: 99px; min-height: 44px; padding: 0 18px; } #card .also button:hover { background: var(--hover); }
+.fleet #card .also button { background: var(--hover); border: 0; box-shadow: 0 4px 0 var(--edge); } .fleet #card .also button:hover { background: var(--edge); } .fleet #card .also button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+.fleet #card kbd { font: 700 .8rem/1 Rethink, sans-serif; color: #0d3742; background: #fff; border-radius: 6px; padding: 4px 7px; margin-left: 10px; vertical-align: middle; }
 body.fleet .low { justify-content: center; }
 /* The paper boat is only a way in where there are keys to steer with. */
 @media (pointer: coarse) { #paper { display: none; } }
