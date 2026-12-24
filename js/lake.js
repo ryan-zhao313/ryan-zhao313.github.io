@@ -1,11 +1,11 @@
-import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm, rng } from './core.js';
+import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm } from './core.js';
 import { FISH, ANGLER, starDot, drawFish, upright, drawBeast, cm, snore } from './creatures.js';
 import { buzz, iphone } from './haptics.js';
-import { drawInside, drawFront, BOAT_KINDS } from './boats.js';
+import { drawInside, drawFront, nextBoat } from './boats.js';
 import { showCard, hideCard } from './card.js';
 
 const HULL = 0.8,
-  boat = { x: 0, y: 0, kind: 0 },
+  boat = { x: 0, y: 0, kind: nextBoat() },
   dock = { x: 0, y: 0 },
   float = { x: 0, y: 0, still: 0, bob: 0, t: 0, from: null };
 let fish = [],
@@ -724,7 +724,6 @@ const scene = {
   shape(w, r) {
     dock.x = boat.x = w.W / 2;
     dock.y = boat.y = w.floor * (w.tall ? 0.56 : 0.6);
-    boat.kind = rng(w.day.seed * 13).int(0, BOAT_KINDS - 1);
     w.isles = Array.from({ length: w.tall ? 0 : r.int(0, 1) }, () => ({
       x: r() < 0.5 ? r.range(0.22, 0.32) : r.range(0.68, 0.78),
       y: r.range(0.3, 0.5),
