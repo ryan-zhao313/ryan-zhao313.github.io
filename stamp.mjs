@@ -1,4 +1,4 @@
-/* Run before publishing: node stamp.mjs. Tags every script and style with a version, so that no browser pairs a saved old file with a new one. */
+/* Runs on every commit. Tags every script and style with a version, so that no browser pairs a saved old file with a new one. */
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 

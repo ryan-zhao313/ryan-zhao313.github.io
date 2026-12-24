@@ -1,0 +1,2 @@
+#!/bin/sh
+node stamp.mjs > /dev/null && git add ./*.html
