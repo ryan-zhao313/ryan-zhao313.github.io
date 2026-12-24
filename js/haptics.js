@@ -135,6 +135,8 @@ export function touchPad(canvas) {
     if (drag || e.targetTouches.length !== 1) return;
     const t = e.changedTouches[0];
     clearTimeout(back);
+    // A quick tap leaves the switch on, and Safari never ticks for a finger moving on one that starts out on.
+    s.checked = false;
     drag = { box, s, id: t.identifier, x: t.clientX, far: false, at: performance.now(), stamp: e.timeStamp };
     place(drag);
   });
