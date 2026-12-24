@@ -329,7 +329,7 @@ const FX = {
       b.glide(330, 285, t + 0.32, 0.4, 0.1, o);
     },
   ],
-  voice: [1, 0.45, 1, (b, t, o, who = 'cloud') => b.take(call(who), t, 0.0148, o, 0.1)],
+  voice: [1, 0.45, 1, (b, t, o, who) => b.take(call(who), t, 0.0148, o, 0.1)],
   step: [0, 0.1, 1, (b, t, o) => b.take('grass', t, coarse ? 0.0115 : 0.006, o, 0.3)],
   tap: [1, 0.08, 0.96, (b, t, o) => b.wood(430, t, 0.1, o)],
   hum: [1, 0.2, 0.44, (b, t, o, k = 0) => b.note(k, t, 0.1, o)],

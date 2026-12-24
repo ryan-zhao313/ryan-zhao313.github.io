@@ -64,11 +64,13 @@ a, button { cursor: inherit; }
 .pick > button { height: 100%; }
 .pick canvas, .pick span { display: block; pointer-events: none; }
 .pick img { width: 34px; height: 34px; display: block; pointer-events: none; }
-.pick div { position: absolute; top: calc(100% + 12px); right: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; padding: 12px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); }
-#controls .pick div button { min-width: 0; min-height: 0; height: 64px; padding: 0; display: grid; place-items: center; background: none; box-shadow: none; border-radius: 14px; }
+.pick div { position: absolute; top: calc(100% + 12px); right: 0; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; box-sizing: content-box; width: 208px; gap: 8px; padding: 12px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); }
+#controls .pick div button { width: 64px; min-width: 0; min-height: 0; height: 64px; padding: 0; display: grid; place-items: center; background: none; box-shadow: none; border-radius: 14px; }
 #controls .pick div button:hover { background: var(--hover); }
+#controls .pick div button[aria-disabled] { cursor: inherit; }
 #controls .pick div button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
 .pick div img { width: 44px; height: 44px; }
+.pick div b { display: flex; align-items: center; gap: 2px; white-space: nowrap; position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: 3px 7px; border-radius: 99px; background: var(--paper); font: 700 .8rem/1 Rethink, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
 @media (hover: none), (pointer: coarse) { #pick { display: none; } html, html:active { cursor: auto !important; } }
 .name, #controls button, .main { transition: background-color .16s, box-shadow .11s ease-out, translate .11s ease-out; touch-action: manipulation; }
 .name:hover, #controls button:hover { background: var(--hover); }
@@ -132,8 +134,8 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .fleet #card { padding-top: 26px; z-index: 2; } .fleet #card p { margin-top: 8px; font-weight: 600; }
 /* Everybody here plays with the keys, so the ring waits until somebody tabs through the card. */
 .fleet #card:not(.tabbed) .main:focus-visible { outline: none; box-shadow: 0 5px 0 var(--press-edge); }
-.fleet #card .also { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
-.fleet #card .also button { font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: none; border: 2px solid var(--ghost); border-radius: 99px; min-height: 44px; padding: 0 18px; } .fleet #card .also button:hover { background: var(--hover); }
+#card .also { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+#card .also button { position: relative; font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: none; border: 2px solid var(--ghost); border-radius: 99px; min-height: 44px; padding: 0 18px; } #card .also button:hover { background: var(--hover); }
 body.fleet .low { justify-content: center; }
 /* The paper boat is only a way in where there are keys to steer with. */
 @media (pointer: coarse) { #paper { display: none; } }
@@ -176,7 +178,7 @@ body.fleet .low { justify-content: center; }
   .home #weather { min-height: 44px; display: grid; align-content: center; } .home #weather span { display: none; }
   .book .top { justify-content: center; }
 }
-@media (max-width: 350px) { #dogs { position: absolute; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 54px); height: 44px; } #dogs div { top: calc(max(10px, env(safe-area-inset-top)) + 108px); } }
+@media (max-width: 350px) { #dogs, #anglers { position: absolute; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 54px); height: 44px; } #dogs div, #anglers div { top: calc(max(10px, env(safe-area-inset-top)) + 108px); } }
 @media (max-height: 520px) { #hint { font-size: .95rem; padding: 6px 13px; } #card { top: 50%; max-height: calc(100dvh - 20px); padding-bottom: 14px; } #card canvas { width: 55%; margin: auto; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } #card.soft { animation: curtain .7s ease-out !important; }
   [data-curtain]::after { transition-duration: .55s !important; animation-duration: .3s !important; } }

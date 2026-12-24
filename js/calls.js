@@ -1,12 +1,13 @@
+import { smooth } from './math.js';
+
 /* Small toy-like voices: a round, high note with a few soft overtones, bent into a shape. No throat, so nothing sounds like a person. */
 const at = (pts, x) => {
   if (typeof pts === 'number') return pts;
   let i = 1;
   while (i < pts.length - 1 && pts[i][0] < x) i++;
   const [a, p] = pts[i - 1],
-    [b, q] = pts[i],
-    k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return p + (q - p) * k * k * (3 - 2 * k);
+    [b, q] = pts[i];
+  return p + (q - p) * smooth(a, b, x);
 };
 const SOFT = [
     [0, 0],

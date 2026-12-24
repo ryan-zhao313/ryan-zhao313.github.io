@@ -61,8 +61,23 @@ export function showCard(item, { fresh, size, action, done }) {
     },
   });
 }
-/** A picture, a few words and one button. Not a dialog: the game keeps moving behind it. */
-export function openCard({ title, facts, note, action, done, paint, soft = false, golden = false }) {
+/** Somebody was unlocked: play as them now, or carry on as you were. */
+export function showNew(who, { note, paint, play, done }) {
+  openCard({
+    title: who.name,
+    facts: 'New friend unlocked',
+    note,
+    action: `Play as ${who.name.toLowerCase().replace('maltese', 'Maltese')}`,
+    done() {
+      play(who.id);
+      done();
+    },
+    also: { action: 'Not now', done },
+    paint,
+  });
+}
+/** A picture, a few words and one button, or two with `also`. Not a dialog: the game keeps moving behind it. */
+export function openCard({ title, facts, note, action, done, also, paint, soft = false, golden = false }) {
   const box = el(),
     t0 = performance.now();
   box.replaceChildren();
@@ -79,18 +94,28 @@ export function openCard({ title, facts, note, action, done, paint, soft = false
   const line = document.createElement('p');
   line.className = 'facts';
   line.textContent = facts;
-  const b = document.createElement('button');
-  b.type = 'button';
+  const button = (words, go) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = words;
+    // The card can land under a finger that is still playing.
+    b.addEventListener('click', () => {
+      if (performance.now() - t0 > 450) go();
+    });
+    b.addEventListener('keydown', e => {
+      if (e.repeat) e.preventDefault();
+    });
+    return b;
+  };
+  const b = button(action, done);
   b.className = 'main';
-  b.textContent = action;
-  // The card can land under a finger that is still playing.
-  b.addEventListener('click', () => {
-    if (performance.now() - t0 > 450) done();
-  });
-  b.addEventListener('keydown', e => {
-    if (e.repeat) e.preventDefault();
-  });
   box.append(pic, h, ...(facts ? [line] : []), p, ticks(b));
+  if (also) {
+    const more = document.createElement('div');
+    more.className = 'also';
+    more.append(ticks(button(also.action, also.done)));
+    box.append(more);
+  }
   box.hidden = false;
   b.focus({ preventScroll: true });
   const c = pic.getContext('2d');

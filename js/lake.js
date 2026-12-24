@@ -1,8 +1,11 @@
-import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm } from './core.js';
-import { FISH, ANGLER, starDot, drawFish, upright, drawBeast, cm, snore } from './creatures.js';
+import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm, signal } from './core.js';
+import { FISH, ANGLERS, starDot, drawFish, upright, drawBeast, cm, snore } from './creatures.js';
 import { buzz, iphone } from './haptics.js';
 import { drawInside, drawFront, nextBoat } from './boats.js';
-import { showCard, hideCard } from './card.js';
+import { showCard, showNew, hideCard } from './card.js';
+import { buildPicker, facePicture } from './picker.js';
+import { startCount, unlocked, progress, earn } from './unlocks.js';
+import { store } from './math.js';
 
 const HULL = 0.8,
   boat = { x: 0, y: 0, kind: nextBoat() },
@@ -26,6 +29,9 @@ let fish = [],
   tug = 0,
   thrum = 0,
   grip = { x: 0, y: 0 },
+  angler = ANGLERS[0],
+  news = [],
+  showAngler,
   dive = 0,
   bits = [];
 
@@ -193,6 +199,88 @@ function aim(w) {
     else if (best) break;
   }
   return best;
+}
+const sit = id => {
+  angler = ANGLERS.find(a => a.id === id && unlocked(a)) ?? ANGLERS[0];
+  store.set('localStorage', 'pib-angler', angler.id);
+};
+/** The golden fish, small, on the badge of whoever it unlocks, with a count if one is not enough. */
+function goldBadge(who) {
+  const k = document.createElement('canvas'),
+    c = k.getContext('2d');
+  k.width = 64;
+  k.height = 36;
+  k.style.width = who.need > 1 ? '24px' : '32px';
+  c.translate(32, 18);
+  drawFish(
+    c,
+    FISH.find(f => f.golden),
+    0,
+    52,
+  );
+  return who.need > 1 ? [k, `${progress(who)} / ${who.need}`] : [k];
+}
+function faceOf(who, small) {
+  const size = small ? 38 : 54;
+  return facePicture(size, '#8fdcf5', size * 2.15, [0.02, -0.21], c => drawBeast(c, who, 0.2, size * 2.15), !unlocked(who));
+}
+const buildAnglerPicker = w =>
+  buildPicker(document.getElementById('controls'), signal(), {
+    id: 'anglers',
+    title: 'Change who fishes',
+    group: 'Who fishes',
+    items: ANGLERS.map(a => [a.id, a.name]),
+    chosen: angler.id,
+    picture: (id, small) =>
+      faceOf(
+        ANGLERS.find(a => a.id === id),
+        small,
+      ),
+    locked(id) {
+      const who = ANGLERS.find(a => a.id === id);
+      if (unlocked(who)) return null;
+      const golden = who.by === 'golden';
+      if (golden && who.need === 1) return { badge: goldBadge(who), words: 'Catch the golden fish to meet this one.' };
+      return {
+        badge: golden ? goldBadge(who) : [`${progress(who)} / ${who.need}`],
+        words: `Catch ${who.need} ${golden ? 'golden fish' : 'fish'} to meet this one. You have ${progress(who)}.`,
+      };
+    },
+    tell: words => w.hint(words),
+    pick(id) {
+      sit(id);
+      w.hint(`The ${angler.name.toLowerCase()} takes the rod.`);
+      return id;
+    },
+  });
+/** Closes the card, but first shows anybody this catch unlocked. */
+function putBack(w) {
+  const who = news.shift();
+  if (!who) return next(w);
+  shown = w.t;
+  sound.fx('catch', true);
+  showNew(who, {
+    note:
+      who.by === 'golden' && who.need === 1
+        ? 'You caught the golden fish.'
+        : `You have caught ${who.need} ${who.by === 'golden' ? 'golden fish' : 'fish'}.`,
+    paint(c, t) {
+      c.translate(0, 62);
+      c.rotate(Math.sin(t * 0.8) * 0.03);
+      c.scale(1.72, 1.72);
+      drawInside(c, boat.kind);
+      c.save();
+      c.translate(-4, -37);
+      drawBeast(c, who, t, 132, { happy: t % 4 > 3 });
+      c.restore();
+      drawFront(c, boat.kind);
+    },
+    play(id) {
+      sit(id);
+      showAngler(id);
+    },
+    done: () => putBack(w),
+  });
 }
 /** The catch goes in the book, and somebody new swims in from the far side. */
 function next(w) {
@@ -415,7 +503,9 @@ function landing(w, dt) {
     const fresh = book.add(g.sp.id, Math.round(g.size));
     sound.fx(g.sp.golden ? 'golden' : 'catch', fresh);
     tally(true);
-    showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => next(w) });
+    news = earn('fish', ANGLERS);
+    if (g.sp.golden) news.push(...earn('golden', ANGLERS));
+    showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => putBack(w) });
     w.hint('');
   }
 }
@@ -744,14 +834,9 @@ const scene = {
   trees: 22,
   near: 0.62,
   treeAt: (x, y, w) => y < 70 || w.landAt(x, y - 80) > 0.1,
-  shape(w, r) {
+  shape(w) {
     dock.x = boat.x = w.W / 2;
     dock.y = boat.y = w.floor * (w.tall ? 0.56 : 0.6);
-    w.isles = Array.from({ length: w.small ? 0 : r.int(0, 1) }, () => ({
-      x: r() < 0.5 ? r.range(0.22, 0.32) : r.range(0.68, 0.78),
-      y: r.range(0.3, 0.5),
-      r: r.range(60, 95),
-    }));
   },
   land(x, y, w, n) {
     // The narrower the window, the closer the water runs to its sides. On a phone it goes on under the caption and the tabs.
@@ -759,11 +844,11 @@ const scene = {
       top = w.tall ? 8 : 10,
       end = w.tall ? w.H + 34 : w.floor + 20,
       e = Math.min(x * bank, (w.W - x) * bank, (y + top) * 1.1, (end - y) * 1.1) / Math.min(w.W, w.H);
-    let h = 0.46 - e * 3.3 + (n(x / 210, y / 210) - 0.5) * 0.8;
-    for (const i of w.isles) h = Math.max(h, 0.5 - (Math.hypot(x - i.x * w.W, y - i.y * w.H) / i.r) * 0.6);
+    const h = 0.46 - e * 3.3 + (n(x / 210, y / 210) - 0.5) * 0.8;
     return Math.min(h, -0.7 + Math.hypot((x - dock.x) * 0.8, y - dock.y) / 250);
   },
   start(w) {
+    startCount();
     fish = [];
     untilGolden = longWait();
     for (let i = 0; i < crowd(w); i++) {
@@ -788,6 +873,8 @@ const scene = {
           Math.hypot(p.x - boat.x, p.y - boat.y) > 150,
       );
     tally();
+    sit(store.get('localStorage', 'pib-angler', null));
+    showAngler = buildAnglerPicker(w);
     w.hint('Point at a fish and hold to throw your line. Let go to drop it.');
   },
   resized(w, kx, ky) {
@@ -814,7 +901,7 @@ const scene = {
       return;
     }
     if (mode === 'show') {
-      if (w.t - shown > 1.5) next(w);
+      if (w.t - shown > 1.5) putBack(w);
       return;
     }
     // An iPhone can only be felt by a finger on the screen, so one may rest on the float without casting again.
@@ -970,7 +1057,7 @@ function drawBoat(w, s, back, rod) {
   c.save();
   c.translate(-4, -37);
   c.rotate(-face * (tug * 0.07 + back * 0.06));
-  drawBeast(c, ANGLER, w.t, 132, { face, happy: mode === 'show' });
+  drawBeast(c, angler, w.t, 132, { face, happy: mode === 'show' });
   c.restore();
   drawFront(c, boat.kind);
   if (w.day.time === 'night') {
