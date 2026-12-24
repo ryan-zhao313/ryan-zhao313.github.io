@@ -4,6 +4,7 @@ import { buzz, ticks, coarse } from './haptics.js';
 import { MAPS } from './fleet-maps.js';
 import { Battle, launch, roused, CELL, SHOT, MAX_PEBBLES, MAX_URCHINS, BLAST } from './fleet-sim.js';
 import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini } from './fleet-art.js';
+import { LESSONS, drawLesson } from './fleet-help.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -40,25 +41,54 @@ function button(text, go, main) { const b = document.createElement('button'); b.
 
 /* The music picks up as the ponds get harder. The last one starts quietly, and turns once the walrus is half beaten. */
 const tuneFor = i => i < 4 || i === MAPS.length - 1 ? 'fleet' : i < 8 ? 'chase' : 'sprint';
-function ponds() {
-  sound.change('fleet'); mode = 'pick'; battle = null; bits = []; $('card').hidden = true; world.hint(''); tally();
-  const box = $('ponds'), h = document.createElement('h2'), p = document.createElement('p'), list = document.createElement('ol'), got = wins();
-  h.id = 'pick-pond'; h.textContent = 'Paper Fleet'; p.textContent = 'Steer with WASD or the arrow keys. Aim with the mouse and click to throw, or press Enter to throw at the nearest one. Space drops an urchin that explodes after a few seconds, so get clear. Esc pauses.';
-  const boats = document.createElement('div'); boats.id = 'boats'; boats.setAttribute('role', 'group'); boats.setAttribute('aria-label', 'Your boat');
-  for (const kind of BOATS) {
-    const b = button('', e => { e.stopPropagation(); store.set('localStorage', 'pib-boat', kind.id); for (const o of boats.children) o.setAttribute('aria-pressed', o === b); noise({ type: 'key' }); }), pic = document.createElement('canvas'); pic.width = 200; pic.height = 140; pic.setAttribute('aria-hidden', 'true');
-    const c = pic.getContext('2d'); c.translate(100, 88); drawFigure(c, kind, 140, 1, -.12); b.prepend(pic, kind.name); b.setAttribute('aria-pressed', kind === mine()); boats.append(b);
+function portrait(kind) {
+  const pic = document.createElement('canvas'), c = pic.getContext('2d'); pic.width = 200; pic.height = 140; pic.setAttribute('aria-hidden', 'true');
+  c.translate(100, 88); drawFigure(c, kind, 140, 1, -.12); return pic;
+}
+/** Opens a window over the ponds. Esc, its button or a click outside closes it. */
+function sheet(title, done, body) {
+  const box = $('sheet'), h = document.createElement('h2'), end = button(done, () => box.close(), true);
+  h.id = 'sheet-title'; h.textContent = title; box.onclick = e => { if (e.target === box) box.close(); };
+  box.replaceChildren(h, body, end); box.showModal(); end.focus({ preventScroll: true }); box.scrollTop = 0;
+}
+function howTo() {
+  const list = document.createElement('ul'); list.className = 'lessons';
+  for (const lesson of LESSONS) {
+    const li = document.createElement('li'), pic = document.createElement('canvas'), c = pic.getContext('2d'), h = document.createElement('h3'), p = document.createElement('p');
+    pic.width = 640; pic.height = 400; pic.setAttribute('aria-hidden', 'true'); c.scale(2, 2); drawLesson(c, lesson, mine(), world.pal);
+    h.textContent = lesson.name; p.textContent = lesson.text;
+    if (lesson.sign) { const s = document.createElement('b'); s.textContent = lesson.sign; s.setAttribute('aria-hidden', 'true'); h.prepend(s, ' '); }
+    li.append(pic, h, p); list.append(li);
   }
+  sheet('How to play', 'Got it', list);
+}
+function boats() {
+  const row = document.createElement('div'); row.id = 'boats'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Your boat');
+  for (const kind of BOATS) {
+    const b = button('', e => {
+      e.stopPropagation(); store.set('localStorage', 'pib-boat', kind.id); for (const o of row.children) o.setAttribute('aria-pressed', o === b);
+      document.querySelector('#ponds .menu canvas').replaceWith(portrait(kind)); noise({ type: 'key' });
+    });
+    b.prepend(portrait(kind), kind.name); b.setAttribute('aria-pressed', kind === mine()); row.append(b);
+  }
+  sheet('Pick your boat', 'Done', row);
+}
+/* One way back at a time: from a battle to the ponds, and from the ponds to the homepage. */
+function wayBack(picking) { $('site').hidden = !picking; $('site').nextElementSibling.hidden = picking; }
+function ponds() {
+  sound.change('fleet'); mode = 'pick'; battle = null; bits = []; $('card').hidden = true; world.hint(''); tally(); wayBack(true);
+  const box = $('ponds'), h = document.createElement('h2'), menu = document.createElement('div'), list = document.createElement('ol'), got = wins();
+  h.id = 'pick-pond'; h.textContent = 'Paper Fleet'; menu.className = 'menu'; menu.append(button('How to play', howTo), button('Boats', boats)); menu.lastChild.prepend(portrait(mine()));
   MAPS.forEach((m, i) => {
     const li = document.createElement('li'), b = button('', () => begin(i)), c = document.createElement('canvas'), small = document.createElement('small'), n = got[i]; c.width = 440; c.height = 264; c.setAttribute('aria-hidden', 'true'); drawMini(c.getContext('2d'), m, 440, 264);
     small.textContent = n === undefined ? 'Not won yet' : `Won, ${shots(n)}`; b.prepend(c, `${i + 1}. ${m.name}`, small); li.append(b); list.append(li);
   });
-  box.replaceChildren(h, p, boats, list); box.hidden = false; box.scrollTop = 0; list.children[level].firstChild.focus({ preventScroll: level < 4 });
+  box.replaceChildren(h, menu, list); box.hidden = false; box.scrollTop = 0; list.children[level].firstChild.focus({ preventScroll: level < 4 });
 }
 function begin(i) {
   sound.change(tuneFor(i)); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
   mode = 'ready'; wait = 1.8; spare = 0; wakes = []; bits = []; letGo();
-  $('ponds').hidden = $('card').hidden = true; world.hint(MAPS[i].tip); frame(); tally(); noise({ type: 'ready' }); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
+  $('ponds').hidden = $('card').hidden = true; world.hint(MAPS[i].tip); frame(); tally(); wayBack(false); noise({ type: 'ready' }); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
 }
 function card(title, text, main, go, also) {
   const h = document.createElement('h2'), p = document.createElement('p'), box = document.createElement('div'), first = button(main, go, true);
@@ -143,8 +173,9 @@ const scene = {
   start(w) {
     if (coarse || !store.get('sessionStorage', 'pib-aboard', false)) { location.replace('./'); return; }
     world = w; const on = (el, type, fn, o) => el.addEventListener(type, fn, { signal: signal(), ...o });
-    // A new day would throw the battle away, so here that button leads to the ponds instead.
-    const old = document.querySelector('#controls > button:not(.round)'), all = button('Ponds', ponds); old.replaceWith(all);
+    // A new day would throw the battle away.
+    document.querySelector('#controls > button:not(.round)').remove();
+    const all = button('All ponds', ponds); all.className = 'name'; $('site').after(all);
     on(window, 'keydown', e => {
       if (mode === 'pick' || e.ctrlKey || e.metaKey || e.altKey) return; const code = codeOf(e), act = code === 'Space' || code === 'Enter';
       if (code === 'Tab') $('card').classList.add('tabbed');
