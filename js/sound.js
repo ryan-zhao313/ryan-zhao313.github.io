@@ -133,25 +133,38 @@ export const sound = {
     const first = !this.setUp, was = this.scene; this.setUp = true; this.keep(); this.scene = scene; this.day = day;
     if (!first) { if (this.ctx) this.tune(scene !== was); return; }
     document.addEventListener('click', e => { if (e.target.closest('button')) this.fx('tap'); });
-    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => this.start(), { capture: true });
-    document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.on && this.ctx.resume(); });
-    if (store.get('sessionStorage', 'pib-bars', null)) this.start();
-    addEventListener('pageshow', e => { if (e.persisted && this.band) { this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .3); } });
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, o => this.start(o), { capture: true });
+    document.addEventListener('visibilitychange', () => { if (!this.ctx) return; this.away = true; this.seen = null; document.hidden ? this.ctx.suspend() : this.on && this.ctx.resume(); });
+    // A phone that opens sound before the first touch can be left with it stuck, so there it always waits for one.
+    if (!coarse && store.get('sessionStorage', 'pib-bars', null)) this.start();
+    addEventListener('pageshow', e => { if (e.persisted && this.band) { this.away = true; this.seen = null; this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .3); } });
     addEventListener('pagehide', () => this.keep());
   },
   /** Remembers how far this page's tune has got. */
   keep() { if (this.ctx) store.set('sessionStorage', 'pib-bars', { ...store.get('sessionStorage', 'pib-bars', {}), [this.scene]: this.at }); },
   /** An iPhone on silent mutes web audio unless the page says it is playing media, the way a video or music site does. */
-  session() { try { if (navigator.audioSession) navigator.audioSession.type = this.on ? 'playback' : 'auto'; } catch { /* older Safari */ } },
-  start() {
-    if (!this.on) return;
-    this.session();
-    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume(); return; }
+  session() { try { const to = this.on ? 'playback' : 'auto'; if (navigator.audioSession && navigator.audioSession.type !== to) navigator.audioSession.type = to; } catch { /* older Safari */ } },
+  /** True once the sound's own clock has stood still for a second and a half between touches: an iPhone can stop it for good, even while calling it running. */
+  stuck() { const { currentTime: time } = this.ctx, at = performance.now(); if (this.seen?.time !== time) { this.seen = { time, at }; return false; } return at - this.seen.at > 1500; },
+  /** Starts the sound, wakes it, or replaces it if it is stuck. A finger going down does not count as permission on an iPhone, only one lifting. */
+  start(e) {
+    if (!this.on || document.hidden) return;
+    const allowed = e?.type !== 'pointerdown' || e.pointerType === 'mouse', old = this.ctx; this.session();
+    if (old && !(allowed && this.stuck())) {
+      if (old.state !== 'running') old.resume().catch(() => {});
+      // Back from another app it can say it is running and be silent. Stopping and starting it brings it back.
+      else if (allowed && this.away) old.suspend().then(() => old.resume()).catch(() => {});
+      if (allowed) this.away = false; return;
+    }
+    if (!allowed) return;
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-    const c = this.ctx = new Ctx(), band = this.band = new Band(c);
+    const kept = this.band; if (old) { this.keep(); old.close().catch(() => {}); }
+    const c = this.ctx = new Ctx(), band = this.band = new Band(c); this.now = this.seen = null; this.away = false; if (kept) { band.takes = kept.takes; if (kept.c.sampleRate === c.sampleRate) band.strings = kept.strings; }
+    // One silent sample, played during the touch itself, is what opens the speaker on an iPhone.
+    const hush = c.createBufferSource(); hush.buffer = c.createBuffer(1, 1, c.sampleRate); hush.connect(c.destination); hush.start(); if (c.state !== 'running') c.resume().catch(() => {});
     // A phone's small speaker loses the bass of the tune but none of the effects, so they need to be softer there.
     if (coarse) band.fx.gain.value *= PHONE;
-    band.master.gain.value = 0; this.tune(true); setInterval(() => this.play(), 120); this.play();
+    band.master.gain.value = 0; this.tune(true); this.play(); if (kept) return; setInterval(() => this.play(), 120);
     const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(this.day.time === 'night' ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
   },
   /** Fades the sound in, with this page's tune if it is not the one already playing. */
@@ -161,7 +174,7 @@ export const sound = {
     if (this.scene === 'hill' && !band.takes.grass) ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(BARKS, Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
-  toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); this.session(); if (!this.ctx) return this.start(); if (this.on) this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
+  toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); this.session(); this.start(); if (this.ctx) this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
   leave() { if (this.ctx) this.band.master.gain.setTargetAtTime(0, this.ctx.currentTime + .1, .12); },
   get ready() { return this.ctx && this.on; },
   /** Plays one effect. Only one sounds at a time: a more important one fades out whatever is playing, a less important one waits for another day. */
