@@ -78,8 +78,14 @@ const SHIPS = [
 ];
 export const SHIP_KINDS = SHIPS.length,
   PAPER = 0;
-/** `face` runs from -1 (left) to 1 (right). */
-export function drawShip(c, kind, t, L, face) {
+/* On a mast behind the sail, streaming out towards the stern. `wave` runs from -1 to 1. */
+const flag = (c, wave) => {
+  c.fillStyle = '#a9713f';
+  c.fillRect(0.003, -0.54, 0.034, 0.3);
+  poly(c, '#ff6b57', [0.005, -0.54], [-0.3 + Math.abs(wave) * 0.03, -0.45 + wave * 0.035], [0.005, -0.35]);
+};
+/** `face` runs from -1 (left) to 1 (right). With a `wave`, the ship flies a flag. */
+export function drawShip(c, kind, t, L, face, wave) {
   c.save();
   c.rotate(Math.sin(t * 1.3) * 0.035);
   puffy(
@@ -87,6 +93,7 @@ export function drawShip(c, kind, t, L, face) {
     L,
     p => {
       p.scale(L * (Math.abs(face) < 0.3 ? 0.3 * (Math.sign(face) || 1) : face), L);
+      if (wave !== undefined) flag(p, wave);
       SHIPS[kind](p);
     },
     { box: [-0.6, -0.58, 0.6, 0.3] },
