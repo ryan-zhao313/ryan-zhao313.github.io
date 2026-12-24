@@ -74,7 +74,8 @@ const SHIPS = [
     blob(c, 0.36, -0.32, 0.017, 0.02);
   },
 ];
-export const SHIP_KINDS = SHIPS.length;
+export const SHIP_KINDS = SHIPS.length,
+  PAPER = 0;
 /** `face` runs from -1 (left) to 1 (right). */
 export function drawShip(c, kind, t, L, face) {
   c.save();

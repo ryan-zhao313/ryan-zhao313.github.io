@@ -1,6 +1,7 @@
 import { stage, clamp, lerp, angleTo, TAU, sound, rng, calm, signal } from './core.js';
 import { contact, dim } from './scenery.js';
-import { SHIP_KINDS, drawShip } from './ships.js';
+import { SHIP_KINDS, PAPER, drawShip } from './ships.js';
+import { store } from './math.js';
 import { FISH, HERD, drawFish, upright, drawBeast, drawDog, dogToday, pace, starDot, LANDED, lift } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
@@ -9,7 +10,8 @@ let letters = [],
   links = [],
   hot = -1,
   ships = [],
-  sea = null;
+  sea = null,
+  paper = null;
 
 const scene = {
   sorts: true,
@@ -26,9 +28,9 @@ const scene = {
     const R = w.tall ? Math.min(w.W * 0.205, w.H * 0.115) : Math.min(w.W * 0.125, w.H * 0.2);
     const at = w.tall
       ? [
-          [0.28, 0.5],
-          [0.72, 0.62],
-          [0.3, 0.77],
+          [0.26, 0.52],
+          [0.74, 0.61],
+          [0.44, 0.82],
         ]
       : [
           [0.135, 0.56],
@@ -112,6 +114,11 @@ const scene = {
       a.addEventListener('focus', on);
       a.addEventListener('blur', off);
     });
+    paper = document.getElementById('paper');
+    paper.addEventListener('click', () => {
+      store.set('sessionStorage', 'pib-aboard', true);
+      sound.fx('aboard');
+    });
     const r = rng(w.day.seed);
     w.cast = {
       dog: dogToday(w.day.seed),
@@ -129,13 +136,14 @@ const scene = {
     scene.layout(w);
     chart(w);
     ships = [];
-    for (const kind of r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3))
-      ships.push({ kind, t: r() * 9, v: 0, a: r() < 0.5 ? 0 : Math.PI, face: 1, side: 1, ...berth(w) });
+    const others = r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i).filter(i => i !== PAPER));
+    for (const kind of [PAPER, ...others.slice(0, w.tall ? 1 : 2)])
+      ships.push({ kind, t: r() * 9, v: 0, a: r() < 0.5 ? 0 : Math.PI, face: 1, side: 1, ...berth(w, kind === PAPER) });
   },
   resized(w) {
     scene.layout(w);
     chart(w);
-    for (const o of ships) Object.assign(o, berth(w), { way: null });
+    for (const o of ships) Object.assign(o, berth(w, o.kind === PAPER), { way: null });
   },
   press(w) {
     const P = w.pointer,
@@ -177,6 +185,7 @@ const scene = {
       c.restore();
     }
     for (const o of ships) sail(w, o, dt);
+    paper.style.transform = `translate(${ships[0].x * w.scale}px, ${ships[0].y * w.scale}px) translate(-50%, -60%)`;
     const crew = [];
     isles.forEach((k, i) => {
       const s = k.R / 170,
@@ -348,11 +357,25 @@ function chart(w) {
 const seen = (w, p) => p.x > 60 && p.x < w.W - 60;
 const across = d => d - Math.round(d / sea.span) * sea.span;
 const gap = (p, q) => Math.hypot(across(p.x - q.x), p.y - q.y);
-function berth(w) {
-  const spots = sea.free.flatMap((ok, i) => (ok ? [sea.at(i)] : [])).filter(p => seen(w, p)),
+/** The largest stretch of open water that can be sailed without leaving the screen. */
+function basin(w) {
+  const { cols, free, at } = sea,
+    left = new Set(free.flatMap((ok, i) => (ok && seen(w, at(i)) ? [i] : [])));
+  let best = [];
+  for (const first of left) {
+    const pool = [first];
+    left.delete(first);
+    for (const i of pool) for (const j of [i - 1, i + 1, i - cols, i + cols]) if (left.delete(j)) pool.push(j);
+    if (pool.length > best.length) best = pool;
+  }
+  return best;
+}
+function berth(w, stays) {
+  const spots = (stays ? basin(w) : sea.free.flatMap((ok, i) => (ok ? [i] : []))).map(sea.at).filter(p => seen(w, p)),
     clear = spots.filter(p => ships.every(q => gap(p, q) > 150)),
     list = clear.length ? clear : spots;
-  return list[Math.floor(Math.random() * list.length)] ?? { x: -OUT, y: w.H / 2 };
+  const nowhere = stays ? { x: w.W / 2, y: w.H - 70 } : { x: -OUT, y: w.H / 2 };
+  return { stays, ...(list[Math.floor(Math.random() * list.length)] ?? nowhere) };
 }
 /** The way to somewhere far off, round the islands and the other ships. */
 function route(w, o) {
@@ -362,6 +385,7 @@ function route(w, o) {
   if (start < 0) return [];
   const clear = i =>
       free[i] &&
+      (!o.stays || seen(w, at(i))) &&
       others.every(q => {
         const d = gap(at(i), q);
         return d > 125 || d > gap(o, q) + 8;
@@ -392,7 +416,7 @@ function route(w, o) {
   for (; i !== -1; i = from.get(i)) way.unshift(at(i));
   return way.slice(1);
 }
-/** Sails slowly round the page, giving way to any ship ahead. */
+/** Sails slowly round the page, giving way to any ship ahead. The paper boat is a way in, so it never sails out of sight. */
 function sail(w, o, dt) {
   const c = w.ctx,
     L = w.tall ? 62 : 78;
@@ -416,6 +440,7 @@ function sail(w, o, dt) {
   o.y += Math.sin(o.a) * o.v * dt;
   if (o.x < -OUT) o.x += sea.span;
   else if (o.x > w.W + OUT) o.x -= sea.span;
+  if (o.stays) o.x = clamp(o.x, 50, w.W - 50);
   if (Math.abs(Math.cos(o.a)) > 0.35) o.side = Math.sign(Math.cos(o.a));
   if (Math.random() < dt * o.v * 0.05) w.splash(o.x - o.side * 30, o.y + 14, 10);
   o.face = lerp(o.face, o.side, Math.min(1, dt * 4));
