@@ -10,9 +10,9 @@ export function showCard(item, { fresh, size, action, done }) {
   openCard({ title: item.name, facts, note: item.note, action, done, paint(c, t) { c.rotate(-.06 + Math.sin(t) * .02); if (item.kind === 'fish') drawFish(c, item, t, fitFish(item, 470, 270), { effort: .8 }); else drawItem(c, item, t, 370); } });
 }
 /** A picture, a few words and one button. Not a dialog: the game keeps moving behind it. */
-export function openCard({ title, facts, note, action, done, paint }) {
+export function openCard({ title, facts, note, action, done, paint, soft = false }) {
   const box = el(), t0 = performance.now();
-  box.replaceChildren();
+  box.replaceChildren(); box.classList.toggle('soft', soft);
   const pic = document.createElement('canvas'); pic.width = 640; pic.height = 300; pic.setAttribute('aria-hidden', 'true');
   const h = document.createElement('h2'); h.textContent = title;
   const p = document.createElement('p'); p.textContent = note;

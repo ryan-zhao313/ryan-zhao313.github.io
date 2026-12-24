@@ -2,7 +2,7 @@ import { ALL, drawItem, fitFish, cm } from './creatures.js';
 import { sound, book, buildNav, arrive, soundButton, getDay, calm, signal } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
-buildNav('book'); document.getElementById('controls').append(soundButton()); sound.setup('home', getDay());
+buildNav('book'); document.getElementById('controls').append(soundButton()); sound.setup('home', { ...getDay(), weather: 'clear' });
 const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn']], pages = document.getElementById('pages'), views = [];
 
 function render() {
@@ -25,7 +25,7 @@ function render() {
   views.forEach(v => { paint(v); eye.observe(v.pic); });
 }
 function hintFor(i) {
-  if (i.when?.includes('night')) return 'Comes out at night.'; if (i.when) return 'Likes early morning and evening.'; if (i.weather) return { rain: 'Likes the rain.', petals: 'Follows the blossom.' }[i.weather[0]];
+  if (i.golden) return 'Swims by now and then. Look for sparkles.'; if (i.when?.includes('night')) return 'Comes out at night.'; if (i.when) return 'Likes early morning and evening.'; if (i.weather) return { rain: 'Likes the rain.', petals: 'Follows the blossom.' }[i.weather[0]];
   return { fish: i.rare ? 'Rarely seen.' : 'Somewhere in the lake.', beast: 'Out on the hill.', shape: 'Fell out of the sky.' }[i.kind];
 }
 function paint(v) {

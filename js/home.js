@@ -1,10 +1,10 @@
 import { stage, clamp, lerp, angleTo, TAU, sound, rng, calm } from './core.js';
 import { contact, dim } from './scenery.js';
 import { SHIP_KINDS, drawShip } from './ships.js';
-import { FISH, HERD, drawFish, upright, drawBeast, drawDog, pace, starDot } from './creatures.js';
+import { FISH, HERD, drawFish, upright, drawBeast, drawDog, dogToday, pace, starDot, LANDED, lift } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
-let letters = [], isles = [], links = [], hot = -1, over = null, ships = [], sea = null;
+let letters = [], isles = [], links = [], hot = -1, ships = [], sea = null;
 
 const scene = {
   sorts: true, trees: 16,
@@ -35,7 +35,7 @@ const scene = {
   },
   start(w) {
     links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; sound.fx('hum', i * 2); }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
-    const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 85)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
+    const r = rng(w.day.seed); w.cast = { dog: dogToday(w.day.seed), fish: r.shuffle(FISH.filter(f => f.size[1] < 85 && !f.golden)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
     scene.layout(w); chart(w); ships = []; for (const kind of r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3)) ships.push({ kind, t: r() * 9, v: 0, a: r() < .5 ? 0 : Math.PI, face: 1, side: 1, ...berth(w) });
   },
   resized(w) { scene.layout(w); chart(w); for (const o of ships) Object.assign(o, berth(w), { way: null }); },
@@ -43,7 +43,6 @@ const scene = {
     const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.fx('note', letters.indexOf(l)); } else { w.splash(P.x, P.y, 30); sound.fx('splash'); }
   },
   update(w, dt) {
-    const l = w.pointer.seen ? at(w.pointer) : null; if (l && l !== over && !w.pointer.down) { if (!calm) poke(l, .7); sound.fx('hum', letters.indexOf(l)); } over = l;
     for (const q of letters) q.age += dt;
   },
   draw(w, dt) {
@@ -57,20 +56,21 @@ const scene = {
       c.save(); c.translate(k.x, k.y);
       if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * .35 + j * TAU / 3, r = k.R * .27; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + TAU / 4); drawFish(c, sp, k.t, 62 * s, { roll: clamp(-Math.sin(a) * 14, -1, 1) }); c.restore(); });
       if (i === 1) {
-        /* Each one strolls, slows almost to a stop, then strolls on. */
+        /* Each one strolls, slows almost to a stop, then strolls on. The frog does it in hops, one every 2.4 seconds. */
         const walk = (j, L, sp) => {
-          const p = k.t * .4 + j * 2.4, a = k.t * .12 + j * TAU / 5 + Math.sin(p) * .27, v = (.12 + Math.cos(p) * .108) * k.R * .45, o = (k.crew ??= [])[j] ??= { step: j, face: -Math.sign(Math.sin(a)) || 1 };
+          const beat = k.t / 2.4, leap = sp?.build === 'frog' && beat % 1 * 4.2 < LANDED ? beat % 1 * 4.2 : undefined, time = sp?.build === 'frog' ? (Math.floor(beat) + Math.min(1, leap ?? 1)) * 2.4 : k.t;
+          const p = time * .4 + j * 2.4, a = time * .12 + j * TAU / 5 + Math.sin(p) * .27, v = (.12 + Math.cos(p) * .108) * k.R * .45, o = (k.crew ??= [])[j] ??= { step: j, face: -Math.sign(Math.sin(a)) || 1 };
           o.step += pace(v, L) * dt; o.face = lerp(o.face, -Math.sign(Math.sin(a)) || 1, Math.min(1, dt * 7));
-          crew.push(Object.assign(o, { sp, L, t: k.t + j, x: k.x + Math.cos(a) * k.R * .47, y: k.y + Math.sin(a) * k.R * .42, walk: clamp(v / L * 9) }));
+          crew.push(Object.assign(o, { sp, L, leap, t: k.t + j, x: k.x + Math.cos(a) * k.R * .47, y: k.y + Math.sin(a) * k.R * .42, walk: clamp(v / L * 9) }));
         };
-        w.cast.herd.forEach((sp, j) => walk(j, sp.len * 1.15 * s, sp)); walk(4, 62 * s);
+        w.cast.herd.forEach((sp, j) => walk(j, sp.len * 1.15 * s, sp)); walk(4, 62 * s * w.cast.dog.size / 84);
       }
       if (i === 2) for (const [rim, col] of k.night) { c.fillStyle = col; c.beginPath(); rim.forEach((r, j) => c.lineTo(Math.cos(j / rim.length * TAU) * r, Math.sin(j / rim.length * TAU) * r)); c.fill(); }
       c.restore();
     });
     for (const o of [...crew, ...w.trees].sort((p, q) => p.y - q.y)) {
       if (o.kind) { w.drawTree(o); continue; }
-      c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, o.t, o.L, { walk: o.walk, step: o.step, face: o.face }); else drawDog(c, o.t * .4, o.L, o.walk * .7, o.face, o.step); c.restore();
+      c.save(); c.translate(o.x, o.y); const up = lift(o, o.L); contact(c, o.L - up * .4, pal.shade, .27, .13); c.translate(0, -o.L * .36 - up); if (o.sp) drawBeast(c, o.sp, o.t, o.L, { walk: o.walk, step: o.step, face: o.face, leap: o.leap }); else drawDog(c, w.cast.dog, o.t * .4, o.L, o.walk * .7, o.face, o.step); c.restore();
     }
     for (const l of letters) {
       if (l.age < 0) continue;
