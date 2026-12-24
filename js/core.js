@@ -520,6 +520,7 @@ export function stage(name, scene) {
     if (e.button || !e.isPrimary) return;
     if (pad === front) e.preventDefault();
     document.body.classList.remove('keys');
+    P.touch = e.pointerType !== 'mouse';
     front.focus({ preventScroll: true });
     if (!P.seen || e.pointerType !== 'mouse') {
       P.x = e.clientX / world.scale;
@@ -560,6 +561,7 @@ export function stage(name, scene) {
     ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const wakeKeys = () => {
     P.keys = true;
+    P.touch = false;
     if (!P.seen) {
       P.x = world.W / 2;
       P.y = world.H / 2;

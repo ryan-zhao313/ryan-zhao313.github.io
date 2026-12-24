@@ -207,7 +207,7 @@ const ACTS = {
 };
 const staying = o => o.act && (o.act.kind === 'honk' || o.act.kind === 'hide');
 /** How far a bark carries, which is also the size of its circle. */
-const reachOf = (w, power) => lerp(105, Math.min(250, w.W * 0.36), power);
+const reachOf = (w, power) => lerp(105, Math.min(180, w.W * 0.27), power);
 /** `power` is 0 for a quick tap, which nudges whoever is close, and up to 1 for a long hold, which sends a whole group running. */
 function bark(w, power) {
   const R = reachOf(w, power),
@@ -394,8 +394,8 @@ function dogSteps(w, dt) {
 function windUp(w, dt) {
   const P = w.pointer,
     was = charge;
-  // A finger steers by staying down, so only keeping it still winds up a big bark. No finger is perfectly still, least of all on a long hold.
-  if (Math.hypot(P.x - rested.x, P.y - rested.y) > (charge ? 45 : 22) / w.scale) {
+  // A finger steers by staying down, so only keeping it still winds up a big bark. No finger is perfectly still, least of all on a long hold. A mouse or a key can hold while the dog runs.
+  if (P.touch && Math.hypot(P.x - rested.x, P.y - rested.y) > (charge ? 45 : 22) / w.scale) {
     rested = { x: P.x, y: P.y };
     hold = 0;
   }
@@ -690,7 +690,9 @@ const scene = {
     dog.x = w.W / 2;
     dog.y = w.floor / 2;
     scatter(w);
-    w.hint(`You're the dog. Walk them through the gap in the wall. ${Tap} to bark${iphone ? '' : ', hold still for a big one'}.`);
+    w.hint(
+      `You're the dog. Walk them through the gap in the wall. ${Tap} to bark${iphone ? '' : `, hold${Tap === 'Tap' ? ' still' : ''} for a big one`}.`,
+    );
   },
   resized(w, kx, ky) {
     plantFences(w);
