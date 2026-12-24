@@ -1,0 +1,195 @@
+import { stage, clamp, TAU, sound, calm, signal } from './core.js';
+import { store } from './math.js';
+import { buzz, ticks, coarse } from './haptics.js';
+import { MAPS } from './fleet-maps.js';
+import { Battle, launch, roused, CELL, SHOT, MAX_PEBBLES, MAX_URCHINS, BLAST } from './fleet-sim.js';
+import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini } from './fleet-art.js';
+
+const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
+const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+let world, battle, level = 0, mode = 'pick', wait = 0, spare = 0, view = { x: 0, y: 0, s: 1 }, bits = [], wakes = [], shake = 0, shown = '';
+const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false }; let drop = false, enter = false, click = false;
+const live = () => mode === 'play' || mode === 'ready';
+const letGo = () => { drop = enter = click = mouse.down = false; held.clear(); };
+/* The number pad's Enter counts as Enter. */
+const codeOf = e => e.code === 'NumpadEnter' ? 'Enter' : e.code;
+
+/* Several sounds can overlap in a fight, so these go straight to the band rather than through the one-at-a-time effects. */
+const heard = {}, NOISES = {
+  throw: (b, t, o, e) => { const v = e.mine ? .11 : .08; b.wood(e.fast ? 520 : e.mine ? 330 : 250, t, v, o); b.glide(e.fast ? 900 : 520, 210, t, .12, v * .6, o); },
+  skip: (b, t, o) => b.glide(620, 940, t, .07, .09, o), plop: (b, t, o) => b.glide(420, 170, t, .1, .07, o), clack: (b, t, o) => { b.wood(900, t, .1, o); b.wood(1200, t + .03, .06, o); }, knock: (b, t, o) => b.wood(190, t, .14, o),
+  leaf: (b, t, o) => b.rustle(t + .05, .14, o, 6, 1900),
+  smash: (b, t, o) => { b.wood(170, t, .14, o); b.wood(260, t + .05, .1, o); b.rustle(t, .1, o, 5, 1100); }, drop: (b, t, o) => { b.glide(300, 720, t, .14, .1, o); b.hiss(900, t, .2, .07, o); }, warp: (b, t, o) => { b.glide(260, 1100, t, .22, .07, o); b.glide(390, 1500, t + .05, .2, .04, o); }, surface: (b, t, o) => { b.glide(180, 520, t, .2, .1, o); b.hiss(700, t, .25, .07, o); },
+  sink: (b, t, o, e) => { b.hiss(700, t, .35, .13, o); b.glide(520, 130, t, .34, .13, o, 'triangle'); if (!e.mine) { b.note(5, t + .1, .09, o); b.note(7, t + .19, .09, o); } }, hit: (b, t, o, e) => { b.wood(150, t, .13, o); b.glide(e.mine ? 420 : 300, 110, t, .28, .13, o, 'triangle'); },
+  blast: (b, t, o) => { b.hiss(320, t, .6, .14, o); b.glide(150, 42, t, .5, .15, o); b.hiss(1500, t, .2, .05, o); },
+  bank: (b, t, o) => { b.note(6, t + .05, .08, o); b.note(8, t + .13, .08, o); b.note(10, t + .21, .08, o); },
+  won: (b, t, o) => { [0, 2, 4, 5, 7, 9].forEach((k, i) => b.note(k, t + i * .1, .11, o)); [5, 7, 9].forEach(k => b.note(k, t + .72, .08, o)); }, lost: (b, t, o) => [4, 3, 1, 0].forEach((k, i) => b.note(k, t + i * .19, .1, o)), ready: (b, t, o) => [0, 0, 5].forEach((k, i) => b.note(k, t + i * .38, .1, o)),
+  /* A keyboard switch: a press, then a lighter release. Each is tuned a touch differently, as real keys are. */
+  key: (b, t, o) => { const n = 430 * (.95 + Math.random() * .1); for (const [at, f, v] of [[t, n, .12], [t + .07, n * 1.35, .042]]) { b.tone('sine', f, at, .05, v, .002, o); b.tone('sine', f * 2.1, at, .025, v / 2, .001, o); b.tone('triangle', f * 9, at, .014, v / 8, .001, o); } },
+}, FEELS = { hit: 40, blast: 45, sink: 24, throw: 8, drop: 12 };
+function noise(e) {
+  if (FEELS[e.type] && (e.mine || e.type !== 'throw')) buzz(e.type, FEELS[e.type]); if (!sound.ready || !NOISES[e.type]) return;
+  const t = sound.ctx.currentTime; if (t - (heard[e.type] ?? -1) < .045) return; heard[e.type] = t; NOISES[e.type](sound.band, t + .005, sound.band.fx, e);
+}
+
+const mine = () => BOATS.find(b => b.id === store.get('localStorage', 'pib-boat', 'paper')) ?? BOATS[0];
+const wins = () => store.get('localStorage', 'pib-ponds', {});
+const shots = n => `${n || 'no'} bank shot${n === 1 ? '' : 's'}`;
+const row = (n, of, ch) => `<b aria-hidden="true">${ch.repeat(n)}<i>${ch.repeat(of - n)}</i></b>`;
+function button(text, go, main) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.addEventListener('click', go); return ticks(b); }
+
+/* The music picks up as the ponds get harder. The last one starts quietly, and turns once the walrus is half beaten. */
+const tuneFor = i => i < 4 || i === MAPS.length - 1 ? 'fleet' : i < 8 ? 'chase' : 'sprint';
+function ponds() {
+  sound.change('fleet'); mode = 'pick'; battle = null; bits = []; $('card').hidden = true; world.hint(''); tally();
+  const box = $('ponds'), h = document.createElement('h2'), p = document.createElement('p'), list = document.createElement('ol'), got = wins();
+  h.id = 'pick-pond'; h.textContent = 'Paper Fleet'; p.textContent = 'Steer with WASD or the arrow keys. Aim with the mouse and click to throw, or press Enter to throw at the nearest one. Space drops an urchin that explodes after a few seconds, so get clear. Esc pauses.';
+  const boats = document.createElement('div'); boats.id = 'boats'; boats.setAttribute('role', 'group'); boats.setAttribute('aria-label', 'Your boat');
+  for (const kind of BOATS) {
+    const b = button('', e => { e.stopPropagation(); store.set('localStorage', 'pib-boat', kind.id); for (const o of boats.children) o.setAttribute('aria-pressed', o === b); noise({ type: 'key' }); }), pic = document.createElement('canvas'); pic.width = 200; pic.height = 140; pic.setAttribute('aria-hidden', 'true');
+    const c = pic.getContext('2d'); c.translate(100, 88); drawFigure(c, kind, 140, 1, -.12); b.prepend(pic, kind.name); b.setAttribute('aria-pressed', kind === mine()); boats.append(b);
+  }
+  MAPS.forEach((m, i) => {
+    const li = document.createElement('li'), b = button('', () => begin(i)), c = document.createElement('canvas'), small = document.createElement('small'), n = got[i]; c.width = 440; c.height = 264; c.setAttribute('aria-hidden', 'true'); drawMini(c.getContext('2d'), m, 440, 264);
+    small.textContent = n === undefined ? 'Not won yet' : `Won, ${shots(n)}`; b.prepend(c, `${i + 1}. ${m.name}`, small); li.append(b); list.append(li);
+  });
+  box.replaceChildren(h, p, boats, list); box.hidden = false; box.scrollTop = 0; list.children[level].firstChild.focus({ preventScroll: level < 4 });
+}
+function begin(i) {
+  sound.change(tuneFor(i)); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
+  mode = 'ready'; wait = 1.8; spare = 0; wakes = []; bits = []; letGo();
+  $('ponds').hidden = $('card').hidden = true; world.hint(MAPS[i].tip); frame(); tally(); noise({ type: 'ready' }); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
+}
+function card(title, text, main, go, also) {
+  const h = document.createElement('h2'), p = document.createElement('p'), box = document.createElement('div'), first = button(main, go, true);
+  h.textContent = title; p.textContent = text; box.className = 'also'; box.append(...also.map(([t, f]) => button(t, f)));
+  // A key still held from the battle must not press the button.
+  const at = performance.now(); first.addEventListener('keydown', e => { if (e.key !== 'Tab' && (e.repeat || performance.now() - at < 500)) e.preventDefault(); });
+  $('card').classList.remove('tabbed'); $('card').replaceChildren(h, p, first, box); $('card').hidden = false; first.focus({ preventScroll: true });
+}
+function pause() {
+  if (!live()) return; const was = mode, { name, tip } = MAPS[level]; mode = 'paused'; letGo();
+  card('Paused', `${name}. ${tip}`, 'Keep going', () => { mode = was; $('card').hidden = true; $('play').focus({ preventScroll: true }); }, [['Start again', () => begin(level)], ['All ponds', ponds]]);
+}
+function finish() {
+  mode = 'done'; noise({ type: battle.over }); const again = () => begin(level), n = battle.banks, last = level === MAPS.length - 1;
+  if (battle.over === 'lost') { card('Soaked', battle.own ? `Sunk by your own ${battle.own}!` : `${battle.foes.length} still afloat.`, 'Try again', again, [['All ponds', ponds]]); return; }
+  const got = wins(), text = `${Math.round(battle.t)} seconds, ${shots(n)}.`; if (n > (got[level] ?? -1)) store.set('localStorage', 'pib-ponds', { ...got, [level]: n });
+  if (last) card('The pond is yours', text, 'All ponds', ponds, [['Play again', again]]);
+  else card('Pond cleared', text, 'Next pond', () => begin(level + 1), [['Play again', again], ['All ponds', ponds]]);
+}
+function tally() {
+  let html = '';
+  if (battle) {
+    const left = MAX_PEBBLES - battle.out(battle.me), urchins = MAX_URCHINS - battle.urchins.filter(u => u.mine).length, n = battle.foes.length;
+    html = `<span class="sr">${n} to sink</span>${row(left, MAX_PEBBLES, '●')}${row(urchins, MAX_URCHINS, '✹')}<span aria-hidden="true">${n} to sink</span>`;
+  }
+  if (html !== shown || !$('tally').innerHTML) $('tally').innerHTML = shown = html;
+}
+
+/** The pond is always wider than it is tall, and as big as the window allows. */
+function frame() {
+  const top = 84 / world.scale, low = 26 / world.scale, s = Math.min((world.W - 44) / W, (world.H - top - low) / H), w = W * s, h = H * s;
+  view = { s, w, h, x: (world.W - w) / 2, y: top + (world.H - top - low - h) / 2 };
+}
+const inPond = (x, y) => ({ x: (x / world.scale - view.x) / view.s, y: (y / world.scale - view.y) / view.s });
+
+function aim() {
+  const me = battle.me, far = o => Math.hypot(o.x - me.x, o.y - me.y); let at = mouse.on && inPond(mouse.x, mouse.y);
+  // With no pointer it aims by itself: at the nearest one in plain view, or else the nearest.
+  if (!at) { const near = [...battle.foes].sort((a, b) => far(a) - far(b)); at = near.find(o => battle.clear(me, o)) ?? near[0]; }
+  return at ? Math.atan2(at.y - me.y, at.x - me.x) : me.aim;
+}
+/* What flies up when something happens: rings, and drops thrown `v` fast. */
+const ring = (e, size, col = world.pal.foam) => bits.push({ x: e.x, y: e.y, ring: size, col, t: 0, long: .45 });
+function spray(e, n, col, v, r) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, s = v * (.4 + Math.random()) * (calm ? .4 : 1);
+    bits.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: r * (.6 + Math.random() * .7), col, t: 0, long: .35 + Math.random() * .35 });
+  }
+}
+const struck = e => { spray(e, 14, '#fff', 150, 4.5); ring(e, 38); if (e.mine) { spray(e, 8, '#ff6b57', 120, 4); shake = .3; } };
+const SHOWS = {
+  skip: e => ring(e, 12), plop: e => ring(e, 12), drop: e => ring(e, 26), surface: e => ring(e, 26), warp: e => { ring(e, 24); ring(e.from, 24); },
+  clack: e => spray(e, 6, '#fff', 110, 2.5), knock: e => spray(e, 4, '#d9a05e', 80, 3.5), smash: e => spray(e, 12, '#d9a05e', 130, 5), leaf: e => spray(e, 6, '#35a060', 120, 5),
+  hit: struck, sink: struck, bank: e => bits.push({ x: e.x, y: e.y - 30, say: 'Bank shot!', t: 0, long: 1.1 }),
+  blast: e => { ring(e, BLAST); ring(e, BLAST * .6, '#fff'); spray(e, 24, '#fff', 210, 6); spray(e, 8, '#ffc93c', 150, 5); shake = Math.max(shake, .25); },
+};
+function react(e) {
+  noise(e); SHOWS[e.type]?.(e); if (e.type === 'hit' && battle.foes.some(roused)) sound.change('chase');
+}
+
+/** A few dots to show where a throw will go, as far as the first thing in its way. */
+function drawAim(c, b) {
+  const p = { ...launch(b.me, b.me.aim, SHOT), skips: 0 }; c.fillStyle = '#fff';
+  for (let i = 1; i < 9 && !b.skim(p, .055); i++) { c.globalAlpha = .75 - i * .07; c.beginPath(); c.arc(p.x, p.y, 2.3, 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+}
+function drawWake(c, k, pal) { const f = k.t / .9; c.globalAlpha = (1 - f) * .3; c.fillStyle = pal.foam; c.beginPath(); c.ellipse(k.x, k.y, k.r * (.45 + f * .5), k.r * (.28 + f * .3), 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
+function drawBit(c, p) {
+  const k = p.t / p.long; c.globalAlpha = 1 - k;
+  if (p.say) { c.font = '22px Bagel, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = '#0d3742'; c.strokeText(p.say, p.x, p.y); c.fillStyle = '#ffc93c'; c.fillText(p.say, p.x, p.y); }
+  else if (p.ring) { c.strokeStyle = p.col; c.lineWidth = 4 * (1 - k) + 1; c.beginPath(); c.arc(p.x, p.y, p.ring * (.3 + .7 * (1 - (1 - k) ** 3)), 0, TAU); c.stroke(); }
+  else { c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r * (1 - k * .5), 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+}
+
+const scene = {
+  time: 'day', weather: 'clear', trees: 18,
+  treeAt: (x, y) => x < view.x - 26 || x > view.x + view.w + 26 || y > view.y + view.h + 95 || y < view.y - 14,
+  shape(w) { world = w; frame(); },
+  /* Water inside the pond, land all round it. The bank's face is 13 tall, so the top edge stands back by that much. */
+  land(x, y) { const d = Math.max(view.x - x, x - view.x - view.w, view.y - 13 - y, y - view.y - view.h); return d > 0 ? Math.min(.9, d / 90) : Math.max(-.3, d / 70); },
+  start(w) {
+    if (coarse || !store.get('sessionStorage', 'pib-aboard', false)) { location.replace('./'); return; }
+    world = w; const on = (el, type, fn, o) => el.addEventListener(type, fn, { signal: signal(), ...o });
+    // A new day would throw the battle away, so here that button leads to the ponds instead.
+    const old = document.querySelector('#controls > button:not(.round)'), all = button('Ponds', ponds); old.replaceWith(all);
+    on(window, 'keydown', e => {
+      if (mode === 'pick' || e.ctrlKey || e.metaKey || e.altKey) return; const code = codeOf(e), act = code === 'Space' || code === 'Enter';
+      if (code === 'Tab') $('card').classList.add('tabbed');
+      if (code === 'Escape' || code === 'KeyP') { if (!e.repeat) { if (mode === 'paused') $('card').querySelector('.main').click(); else pause(); } return; }
+      if (!live() || (!KEYS[code] && !act) || (act && e.target.closest?.('a,button'))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (KEYS[code]) held.add(code); if (code === 'Space' && !e.repeat) drop = true; if (code === 'Enter') { enter = true; mouse.on = false; }
+    }, { capture: true });
+    on(window, 'keyup', e => { held.delete(e.code); if (codeOf(e) === 'Enter') enter = false; });
+    on(window, 'blur', pause); on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
+    on(window, 'pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; });
+    on(window, 'pointerdown', e => {
+      if (!live() || e.target.closest?.('a,button,#card,#ponds,#pick')) return;
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (e.button === 2) drop = true; else if (!e.button) mouse.down = click = true;
+    }, { capture: true });
+    for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { mouse.down = false; });
+    ponds();
+  },
+  resized: pause,
+  update(w, dt) {
+    shake = Math.max(0, shake - dt);
+    for (const p of bits) { p.t += dt; if (p.say) p.y -= dt * 26; else if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; } }
+    bits = bits.filter(p => p.t < p.long); if (!battle) return;
+    for (const k of wakes) k.t += dt; wakes = wakes.filter(k => k.t < .9);
+    if (mode === 'play') for (const o of [battle.me, ...battle.foes]) if (Math.hypot(o.vx, o.vy) > 40 && !(o.under > .5) && (o.trail = (o.trail ?? 0) - dt) <= 0) { o.trail = .07; wakes.push({ x: o.x, y: o.y + 6, r: o.r, t: 0 }); }
+    if (mode === 'ready') { battle.me.aim = aim(); drop = click = false; if ((wait -= dt) <= 0) { mode = 'play'; w.hint(''); } return; }
+    if (mode === 'ending') { if ((wait -= dt) <= 0) finish(); return; }
+    if (mode !== 'play') return;
+    for (spare = Math.min(spare + dt, .1); spare >= STEP; spare -= STEP) {
+      let mx = 0, my = 0; for (const k of held) { mx += KEYS[k]?.[0] ?? 0; my += KEYS[k]?.[1] ?? 0; }
+      battle.step(STEP, { mx: clamp(mx, -1, 1), my: clamp(my, -1, 1), aim: aim(), fire: enter || click || mouse.down, drop }); drop = click = false;
+      for (const e of battle.events.splice(0)) react(e);
+      if (battle.over) { mode = 'ending'; wait = .9; break; }
+    }
+    tally();
+  },
+  draw(w, dt) {
+    if (!battle) return; const c = w.ctx, b = battle, pal = w.pal, t = w.t, jolt = calm ? 0 : shake * 16;
+    c.save(); c.translate(view.x + Math.sin(t * 71) * jolt, view.y + Math.cos(t * 83) * jolt); c.scale(view.s, view.s);
+    drawDepths(c, b, pal, calm ? 0 : t); drawWater(c, b, pal, t); for (const k of wakes) drawWake(c, k, pal);
+    drawLand(c, b, pal, calm ? 0 : t); for (const u of b.urchins) drawUrchin(c, u, t); if (live()) drawAim(c, b);
+    for (const o of [b.me, ...b.foes].sort((p, q) => p.y - q.y)) if (o.hp > 0) drawBoat(c, o, t, pal, dt);
+    drawReeds(c, b, t); for (const p of b.pebbles) drawPebble(c, p, pal, t); for (const p of bits) drawBit(c, p);
+    c.restore();
+  },
+};
+const gone = signal();
+document.fonts.load('30px Bagel', 'Paper Fleet').catch(() => {}).then(() => { if (!gone.aborted) stage('fleet', scene); });

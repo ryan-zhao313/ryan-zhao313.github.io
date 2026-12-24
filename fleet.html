@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paper Fleet | Put It Back</title>
+<meta name="description" content="A paper boat, a pocket of pebbles and a pond full of trouble.">
+<meta property="og:title" content="Paper Fleet | Put It Back">
+<meta property="og:description" content="A paper boat, a pocket of pebbles and a pond full of trouble.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ryan-zhao313.github.io/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1590e2">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg?2" type="image/svg+xml">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=09d0843c">
+<script src="js/curtain.js?v=09d0843c"></script>
+<script type="importmap">{"imports":{"./js/boats.js":"./js/boats.js?v=09d0843c","./js/book.js":"./js/book.js?v=09d0843c","./js/calls.js":"./js/calls.js?v=09d0843c","./js/card.js":"./js/card.js?v=09d0843c","./js/core.js":"./js/core.js?v=09d0843c","./js/creatures.js":"./js/creatures.js?v=09d0843c","./js/cursor.js":"./js/cursor.js?v=09d0843c","./js/curtain.js":"./js/curtain.js?v=09d0843c","./js/dogs.js":"./js/dogs.js?v=09d0843c","./js/fish.js":"./js/fish.js?v=09d0843c","./js/fleet-art.js":"./js/fleet-art.js?v=09d0843c","./js/fleet-maps.js":"./js/fleet-maps.js?v=09d0843c","./js/fleet-sim.js":"./js/fleet-sim.js?v=09d0843c","./js/fleet.js":"./js/fleet.js?v=09d0843c","./js/haptics.js":"./js/haptics.js?v=09d0843c","./js/hill.js":"./js/hill.js?v=09d0843c","./js/home.js":"./js/home.js?v=09d0843c","./js/lake.js":"./js/lake.js?v=09d0843c","./js/math.js":"./js/math.js?v=09d0843c","./js/music.js":"./js/music.js?v=09d0843c","./js/picker.js":"./js/picker.js?v=09d0843c","./js/puffy.js":"./js/puffy.js?v=09d0843c","./js/scenery.js":"./js/scenery.js?v=09d0843c","./js/ships.js":"./js/ships.js?v=09d0843c","./js/sound.js":"./js/sound.js?v=09d0843c","./js/stars.js":"./js/stars.js?v=09d0843c","./js/water.js":"./js/water.js?v=09d0843c"}}</script>
+<script type="module" src="js/fleet.js?v=09d0843c"></script>
+</head>
+<body class="play fleet">
+  <h1 class="sr">Paper Fleet</h1>
+  <canvas id="ground" aria-hidden="true"></canvas>
+  <canvas id="play" tabindex="0" role="application" aria-label="A pond battle. Steer with W A S D or the arrow keys, throw with Enter, drop an exploding urchin with space."></canvas>
+  <header class="top">
+    <a class="name" href="./">Put It Back</a>
+    <div id="tally" role="status"></div>
+    <div id="controls"></div>
+  </header>
+  <footer class="low">
+    <p id="hint" role="status"></p>
+  </footer>
+  <section id="ponds" aria-labelledby="pick-pond" hidden></section>
+  <div id="card" hidden></div>
+  <noscript><p>This one needs JavaScript to run.</p></noscript>
+</body>
+</html>

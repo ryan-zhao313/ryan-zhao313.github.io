@@ -1,4 +1,4 @@
-/* The seven tunes, and how a bar of one is played. */
+/* The ten tunes, and how a bar of one is played. */
 const PC = { C: 0, 'C#': 1, Db: 1, D: 2, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, Ab: 8, A: 9, Bb: 10, B: 11 };
 const KIND = { maj7: [4, 7, 11], 6: [4, 7, 9], m7: [3, 7, 10], m6: [3, 7, 9], 7: [4, 7, 10], 9: [4, 10, 14], '7sus': [5, 7, 10] };
 const midi = s => {
@@ -11,7 +11,7 @@ const chord = s => {
 };
 /* Each tune is three four-bar lines, played as first, second, third, second. */
 const T = (o, a, b, c) => ({ ...o, bars: [...a, ...b, ...c, ...b] });
-/* `key` tunes the effects to match, and `level` is measured so that all of them sound equally loud. Tunes are chords and notes with their length in beats. */
+/* `key` tunes the effects to match, and `level` is measured so that all of them sound equally loud, but for the last three, for battles, which sit lower to leave room for the fight. Tunes are chords and notes with their length in beats. */
 const TUNES = {
   islands: T(
     { key: 65, level: 0.172, bpm: 96, beats: 4, comp: 'strum', lead: 'marimba', low: 'two', brush: 'soft' },
@@ -160,8 +160,20 @@ const TUNES = {
       ['Am7/D9', 'A4 1 C5 1 C5 .5 A4 .5 F#4 1'],
     ],
   ),
+  sneaky: T({ key: 70, level: .1, bpm: 128, beats: 4, comp: 'chop', lead: 'twang', low: 'walk', brush: 'rock' },
+    [['Gm7', 'G4 1 Bb4 .5 D5 .5 C#5 1 D5 1'], ['Gm7', '- .5 D5 .5 C5 .5 Bb4 .5 G4 1 - 1'], ['Cm7', 'C5 1 Eb5 .5 G5 .5 F#5 1 G5 1'], ['D7', 'F#5 .5 D5 .5 C5 .5 A4 .5 F#4 1 - 1']],
+    [['Gm7', 'G4 1 Bb4 .5 D5 .5 C#5 1 D5 1'], ['Ebmaj7', 'Bb4 .5 D5 .5 G5 1 F5 .5 D5 .5 Bb4 1'], ['Cm7/D7', 'C5 .5 Eb5 .5 G5 .5 Eb5 .5 D5 .5 C5 .5 A4 1'], ['Gm6', 'G4 .5 G4 .5 - .5 G4 .5 - 2']],
+    [['Ebmaj7', 'G5 1.5 F5 .5 D5 1 Bb4 1'], ['F6', 'A5 1.5 F5 .5 C5 1 A4 1'], ['Gm7', 'Bb4 .5 D5 .5 G5 .5 D5 .5 F5 1 D5 1'], ['D7', 'C5 .5 A4 .5 F#4 1 D5 1 - 1']]),
+  chase: T({ key: 65, level: .09, bpm: 160, beats: 4, comp: 'skank', lead: 'chip', low: 'drive', brush: 'rock' },
+    [['Dm7', 'D5 .5 D5 .5 A4 .5 D5 1 F5 .5 E5 .5 D5 .5'], ['Dm7', 'C5 .5 A4 .5 - .5 G4 .5 A4 1 - 1'], ['Bbmaj7', 'D5 .5 D5 .5 Bb4 .5 D5 1 F5 .5 G5 .5 F5 .5'], ['A7', 'E5 .5 C#5 .5 - .5 A4 .5 C#5 .5 E5 .5 A5 1']],
+    [['Dm7', 'D5 .5 D5 .5 A4 .5 D5 1 F5 .5 E5 .5 D5 .5'], ['C9', 'G5 .5 E5 .5 C5 .5 E5 1 D5 .5 C5 1'], ['Bbmaj7/A7', 'D5 .5 F5 .5 D5 .5 Bb4 .5 C#5 .5 E5 .5 G5 .5 E5 .5'], ['Dm6', 'D5 .5 D5 .5 - .5 D5 .5 - 2']],
+    [['Fmaj7', 'A5 1 F5 .5 A5 1 G5 .5 F5 1'], ['C9', 'G5 1 E5 .5 G5 1 E5 .5 C5 1'], ['Gm7', 'Bb4 .5 D5 .5 G5 .5 F5 1 D5 .5 Bb4 1'], ['A7', 'C#5 .5 E5 .5 G5 .5 E5 .5 A5 1 - 1']]),
+  sprint: T({ key: 67, level: .084, bpm: 176, beats: 4, comp: 'skank', lead: 'twang', low: 'drive', brush: 'dash' },
+    [['G6', 'B4 .5 D5 .5 G5 1 D5 .5 B4 .5 D5 1'], ['Em7', 'E5 .5 D5 .5 B4 1 G4 .5 A4 .5 B4 1'], ['Cmaj7', 'C5 .5 E5 .5 G5 1 E5 .5 C5 .5 E5 1'], ['D9', 'D5 .5 C5 .5 A4 .5 F#4 .5 A4 1 - 1']],
+    [['G6', 'B4 .5 D5 .5 G5 1 D5 .5 B4 .5 D5 1'], ['E7', 'E5 .5 D5 .5 B4 .5 G#4 .5 B4 1 E5 1'], ['Am7/D9', 'C5 .5 E5 .5 A5 1 F#5 .5 E5 .5 D5 1'], ['G6', 'G5 .5 G5 .5 - .5 G5 .5 - 2']],
+    [['Cmaj7', 'G5 1.5 E5 .5 C5 .5 D5 .5 E5 1'], ['Bm7', 'F#5 1.5 D5 .5 B4 .5 C5 .5 D5 1'], ['Am7', 'E5 .5 C5 .5 A4 .5 C5 .5 E5 .5 A5 .5 G5 1'], ['D9', 'F#5 .5 D5 .5 F#5 .5 A5 .5 D5 1 - 1']]),
 };
-const PAGES = { home: ['islands'], lake: ['bobber', 'still'], hill: ['herding', 'meadow'], stars: ['pool', 'lounge'] },
+const PAGES = { home: ['islands'], lake: ['bobber', 'still'], hill: ['herding', 'meadow'], stars: ['pool', 'lounge'], fleet: ['sneaky'], chase: ['chase'], sprint: ['sprint'] },
   BARS = 16,
   PASSES = 2;
 /** A page's tunes take turns, each played twice through. `at` counts bars from the start of the first. */
@@ -215,6 +227,7 @@ export function playBar(b, tr, n, t) {
     ])
       [0, 1, 2].forEach(k => pl(q + k * 0.018, k, v, 0.8, 1500));
   if (tr.comp === 'chop') for (const q of [1, 3]) [0, 1, 2].forEach(k => pl(q + k * 0.014, k, 0.1, 0.45, 1400));
+  if (tr.comp === 'skank') for (const q of [.5, 1.5, 2.5, 3.5]) [0, 1, 2].forEach(k => pl(q + k * .01, k, .1, .3, 2200));
   if (tr.comp === 'waltz')
     for (const [q, k] of [
       [0, 0],
@@ -273,6 +286,15 @@ export function playBar(b, tr, n, t) {
     bs(1, r0 + c0.tones[0], 0.19);
     bs(2, half ? r1 : fifth, 0.22);
     bs(3, next + (next > r1 ? -1 : 1), 0.17);
+  }
+  if (tr.low === 'drive') for (let q = 0; q < 4; q += .5) b.bass(q === 3.5 ? next + (next > r1 ? -1 : 1) : half && q >= 2 ? r1 : q === 1.5 || q === 3 ? fifth : r0, when(q), q % 1 ? .15 : .22, .32);
+  /* The battle kit. Every fourth bar ends on a roll, and every eighth opens with a crash. */
+  if (tr.brush === 'rock' || tr.brush === 'dash') {
+    const at = q => t + q * B, roll = n % 4 === 3;
+    for (const q of tr.brush === 'rock' ? [0, 1.5, 2, 2.5] : [0, 1, 2, 3]) b.kick(at(q), q % 1 ? .2 : .28);
+    for (const q of roll ? [1, 2.5, 3, 3.25, 3.5, 3.75] : [1, 3]) b.snare(at(q), q === 1 || q === 3 ? .16 : .1);
+    for (let q = 0; q < 4; q += .5) b.hat(at(q), q % 1 ? .05 : .03, tr.brush === 'dash' && q % 1 ? .09 : .04);
+    if (n % 8 === 0) b.hat(t, .08, .7);
   }
   if (tr.brush === 'soft') {
     b.brush(t + B, 0.016, 0.2);

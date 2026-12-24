@@ -94,7 +94,7 @@ export function getDay() {
   return { seed, time, weather, words: `${TIME_WORDS[time]}, ${WEATHER_WORDS[weather]}` };
 }
 const root = document.documentElement,
-  skyOf = name => PALETTES[name === 'stars' ? 'night' : getDay().time].mid;
+  skyOf = name => PALETTES[{ stars: 'night', fleet: 'day' }[name] ?? getDay().time].mid;
 const keepSky = sky => {
   try {
     sessionStorage.setItem('pib-curtain', sky);

@@ -4,6 +4,7 @@ import { WET, even } from './water.js';
 import { buzz, coarse } from './haptics.js';
 import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
+const THROUGH = 1.3;
 const PENTA = [0, 2, 4, 7, 9];
 const MADE = { ...WET, ...HERD_CALLS, ...DOG_BARKS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -37,6 +38,10 @@ export class Band {
     this.fx = ctx.createGain();
     this.fx.gain.value = 0.9;
     this.fx.connect(this.master);
+    /* Skips the fade between pages, for the one effect that plays across it. */
+    this.through = ctx.createGain();
+    this.through.gain.value = THROUGH;
+    this.through.connect(soft);
     /* One small wooden room for everything, so the effects sound like they are in the same place as the band. */
     const room = ctx.createConvolver(),
       early = ctx.createDelay(0.1),
@@ -146,13 +151,18 @@ export class Band {
     s.connect(f).connect(g).connect(this.music);
     s.start(t);
   }
-  bass(m, t, vol) {
-    this.pluck(m, t, vol, 0.9, 420);
-    this.tone('sine', hz(m), t, 0.8, vol * 0.55, 0.018, this.music);
+  bass(m, t, vol, ring = 0.9) {
+    this.pluck(m, t, vol, ring, 420);
+    this.tone('sine', hz(m), t, ring * 0.9, vol * 0.55, 0.018, this.music);
   }
   brush(t, vol, len = 0.16) {
     this.hiss(2600, t, len, vol, this.music);
   }
+  /* A small drum kit. Its noise starts at once, where a brush swells. */
+  crack(type, freq, t, len, vol) { const s = this.c.createBufferSource(), f = this.c.createBiquadFilter(), g = this.c.createGain(); s.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = .5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 2.2, t + .002); g.gain.setTargetAtTime(0, t + .002, len / 4); s.connect(f).connect(g).connect(this.music); s.start(t, Math.random() * 3, len * 2); }
+  kick(t, vol) { this.glide(150, 48, t, .2, vol, this.music); this.tone('triangle', 900, t, .012, vol * .15, .001, this.music); }
+  snare(t, vol) { this.crack('bandpass', 2400, t, .13, vol * 3); this.glide(250, 170, t, .1, vol * .8, this.music); }
+  hat(t, vol, len) { this.crack('highpass', 5000, t, len, vol * 10); }
   /** A knuckle on wood: the body of every click. */
   wood(f, t, vol, out) {
     this.glide(f * 1.25, f, t, 0.07, vol, out);
@@ -172,7 +182,11 @@ export class Band {
   }
   /** Silences the notes the last tune still had waiting. */
   newTune() {
-    this.music.disconnect();
+    const old = this.music,
+      t = this.c.currentTime;
+    old.gain.cancelScheduledValues(t);
+    old.gain.setTargetAtTime(0, t, 0.05);
+    setTimeout(() => old.disconnect(), 400);
     this.music = this.c.createGain();
     this.music.connect(this.duck);
   }
@@ -266,6 +280,8 @@ export class Band {
       this.reed(m + 12, t, len, vol * 0.2, 'sine', 3000);
       this.mallet(m, t, vol * 0.6);
     }
+    if (kind === 'chip') { this.tone('square', hz(m), t, Math.min(.5, len * 1.3), vol * .34, .006, this.music, 2600); this.mallet(m, t, vol * .7); }
+    if (kind === 'twang') { this.pluck(m, t, vol * 1.3, .8, 3400); this.pluck(m + 12, t, vol * .35, .5, 3400); this.mallet(m, t, vol * .5); }
     if (kind === 'bell') {
       this.tone('sine', hz(m), t, 1.5, vol * 0.75, 0.03, this.music);
       this.tone('sine', hz(m + 12), t, 0.7, vol * 0.16, 0.02, this.music);
@@ -483,6 +499,25 @@ const FX = {
       b.take(call(who), t + 0.4, 0.0148, o, 0.1);
     },
   ],
+  /* A ship's bell, rung twice. */
+  aboard: [
+    4,
+    1.3,
+    0.3,
+    (b, t, o) => {
+      for (const [at, v] of [
+        [t, 0.16],
+        [t + 0.24, 0.2],
+      ])
+        for (const [f, k, len] of [
+          [660, 1, 1.1],
+          [1322, 0.45, 0.8],
+          [1980, 0.22, 0.5],
+          [2790, 0.12, 0.3],
+        ])
+          b.tone('sine', f, at, len, v * k, 0.003, o);
+    },
+  ],
   finale: [
     4,
     1.5,
@@ -627,6 +662,8 @@ export const sound = {
         .concat(Object.keys(DOG_BARKS), Object.keys(HERD_CALLS))
         .forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
   },
+  /** Switches to another tune, from its start, while the page stays. */
+  change(scene) { if (scene === this.scene) return; this.keep(); this.scene = scene; if (!this.ctx) return; this.tune(true); this.at = 0; },
   play() {
     const c = this.ctx;
     if (!this.on || c.state !== 'running') return;
@@ -638,7 +675,10 @@ export const sound = {
     store.set('localStorage', 'pib-sound', this.on);
     this.session();
     this.start();
-    if (this.ctx) this.band.master.gain.setTargetAtTime(this.loudness, this.ctx.currentTime, 0.12);
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.band.master.gain.setTargetAtTime(this.loudness, t, 0.12);
+    this.band.through.gain.setTargetAtTime(this.on ? THROUGH : 0, t, 0.03);
   },
   leave() {
     if (this.ctx) this.band.master.gain.setTargetAtTime(0, this.ctx.currentTime + 0.1, 0.12);
@@ -667,7 +707,7 @@ export const sound = {
     const out = c.createGain(),
       at = t + (busy ? 0.03 : 0);
     out.gain.value = trim;
-    out.connect(b.fx);
+    out.connect(name === 'aboard' ? b.through : b.fx);
     make(b, at, out, arg);
     this.now = { name, rank, at, end: at + len, out };
     // Small, frequent effects leave the music alone, or it would pump up and down.

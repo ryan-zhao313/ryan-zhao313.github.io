@@ -101,6 +101,34 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 #isles a:hover span, #isles a:focus-visible span { scale: 1.06; background: var(--press); color: var(--press-ink); box-shadow: 0 4px 0 var(--press-edge); }
 #isles a:hover:active span { scale: 1; translate: 0 3px; box-shadow: 0 1px 0 var(--press-edge); }
 
+#paper { position: absolute; left: 0; top: 0; width: 76px; height: 64px; border-radius: 50%; }
+
+/* --- the paper fleet --- */
+#tally { display: flex; gap: 16px; align-items: center; font-weight: 700; background: var(--paper); box-shadow: 0 4px 0 var(--edge); border-radius: 99px; padding: 0 18px; min-height: 48px; white-space: nowrap; }
+#tally:empty { visibility: hidden; }
+#tally b { color: var(--press); letter-spacing: .1em; } #tally b i { color: var(--ghost); font-style: normal; }
+.fleet .top { z-index: 3; }
+#ponds { position: absolute; inset: 0; overflow: auto; touch-action: pan-y; padding: 88px max(18px, env(safe-area-inset-right)) 40px max(18px, env(safe-area-inset-left)); }
+#ponds h2 { font: clamp(2.2rem, 5vw, 3.4rem)/1 Bagel, sans-serif; text-align: center; color: #fff; -webkit-text-stroke: 8px #0d3742; paint-order: stroke fill; }
+#ponds p { width: fit-content; max-width: 100%; margin: 14px auto 20px; font-weight: 600; text-align: center; text-wrap: pretty; background: var(--paper); border-radius: 22px; padding: 9px 18px; }
+#boats { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: fit-content; max-width: 100%; margin: 0 auto 22px; padding: 10px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); }
+#boats button { width: 116px; font: 700 .95rem/1.2 Rethink, sans-serif; color: var(--ink); background: none; border: 0; border-radius: 14px; padding: 4px 6px 10px; }
+#ponds #boats canvas { margin-bottom: 2px; } #boats button:hover { background: var(--hover); } #boats button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#ponds ol { list-style: none; padding: 0; margin: 0 auto; max-width: 1060px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 220px), 1fr)); gap: 18px; }
+#ponds li button { width: 100%; height: 100%; font: 700 1.05rem/1.2 Rethink, sans-serif; color: var(--ink); text-align: left; background: var(--paper); border: 0; border-radius: 16px; padding: 10px 10px 12px; box-shadow: 0 4px 0 var(--edge); touch-action: manipulation; transition: background-color .16s, translate .11s ease-out, box-shadow .11s ease-out; }
+#ponds li button:hover { background: var(--hover); } #ponds li button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
+#ponds canvas { width: 100%; height: auto; display: block; border-radius: 9px; margin-bottom: 9px; }
+#ponds small { display: block; font-size: .95rem; font-weight: 600; color: var(--soft); margin-top: 3px; }
+.fleet #card { padding-top: 26px; z-index: 2; } .fleet #card p { margin-top: 8px; font-weight: 600; }
+/* Everybody here plays with the keys, so the ring waits until somebody tabs through the card. */
+.fleet #card:not(.tabbed) .main:focus-visible { outline: none; box-shadow: 0 5px 0 var(--press-edge); }
+.fleet #card .also { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+.fleet #card .also button { font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); background: none; border: 2px solid var(--ghost); border-radius: 99px; min-height: 44px; padding: 0 18px; } .fleet #card .also button:hover { background: var(--hover); }
+body.fleet .low { justify-content: center; }
+/* The paper boat is only a way in where there are keys to steer with. */
+@media (pointer: coarse) { #paper { display: none; } }
+@media (max-width: 760px) { #tally { gap: 9px; padding: 0 11px; min-height: 44px; font-size: .85rem; } .fleet .top .name { display: none; } }
+
 /* --- the book --- */
 .book { background: var(--water); min-height: 100vh; }
 .book .top { position: sticky; z-index: 2; padding-bottom: 10px; }
