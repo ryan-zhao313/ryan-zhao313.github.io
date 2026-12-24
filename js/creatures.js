@@ -2,6 +2,7 @@ import { puffy } from './puffy.js';
 import { FISH, drawFish, fitFish, upright } from './fish.js';
 import { TAU, clamp } from './math.js';
 import { SITTERS } from './anglers.js';
+import { SHAPED } from './herdmates.js';
 export { ANGLERS } from './anglers.js';
 export { DOGS, TRICKS, drawDog, drawTrick, dogToday, dogChosen, chooseDog, dogFace } from './dogs.js';
 
@@ -67,7 +68,7 @@ export const HERD = [
     shade: '#cfd9de',
     face: '#32343c',
     leg: '#4a4d59',
-    len: 50,
+    len: 52,
     neck: 0.06,
   }),
   H('nap', 'Nap', 'Asleep. Try a bark.', { coat: '#b9a3c4', shade: '#927a9f', face: '#dccfe2', sleepy: 1, speed: 0.9 }),
@@ -75,7 +76,7 @@ export const HERD = [
     coat: '#7c8f4a',
     shade: '#55672c',
     face: '#b3b87a',
-    len: 46,
+    len: 44,
     shell: 1,
     speed: 0.7,
     nerve: 155,
@@ -95,7 +96,7 @@ export const HERD = [
     coat: '#e0813f',
     shade: '#b9602a',
     face: '#f6c79d',
-    len: 62,
+    len: 67,
     speed: 0.9,
   }),
   H('formal', 'Black Tie', 'Dressed for something. Nobody has told it what.', {
@@ -103,7 +104,7 @@ export const HERD = [
     coat: '#3a4470',
     shade: '#28305a',
     face: '#ffffff',
-    len: 50,
+    len: 47,
     speed: 0.9,
   }),
   H('overtime', 'Overtime', 'A bee. Still on the clock.', {
@@ -111,7 +112,7 @@ export const HERD = [
     coat: '#ffcf33',
     shade: '#e0a11c',
     face: '#ffdb5c',
-    len: 50,
+    len: 43,
     speed: 1.2,
     flock: 0.5,
   }),
@@ -120,7 +121,7 @@ export const HERD = [
     coat: '#66c863',
     shade: '#45a24c',
     face: '#d8f5b0',
-    len: 48,
+    len: 43,
     speed: 1.1,
     flock: 0.4,
   }),
@@ -129,7 +130,7 @@ export const HERD = [
     coat: '#9a7468',
     shade: '#6f5150',
     face: '#ffe0c0',
-    len: 46,
+    len: 42,
     speed: 0.9,
   }),
   H('truffle', 'Truffle', 'A pig with wings. They are for show.', {
@@ -139,12 +140,72 @@ export const HERD = [
     face: '#ff8ba7',
     len: 54,
   }),
+  H('clover', 'Clover', 'A rabbit. Always in the middle of a snack.', {
+    build: 'rabbit',
+    coat: '#fff1e2',
+    shade: '#e3c9b2',
+    face: '#ffb3c1',
+    len: 43,
+    speed: 1.15,
+    flock: 0.7,
+  }),
+  H('monday', 'Monday', 'A panda. Needs a minute.', {
+    build: 'panda',
+    coat: '#ffffff',
+    shade: '#3b3a4a',
+    face: '#3b3a4a',
+    len: 61,
+    speed: 0.85,
+    nerve: 160,
+  }),
+  H('ember', 'Ember', 'A red panda. Mostly tail.', {
+    build: 'redpanda',
+    coat: '#e0692f',
+    shade: '#54302a',
+    face: '#fff0da',
+    len: 54,
+    speed: 1.05,
+  }),
+  H('peanut', 'Peanut', 'An elephant. Brought you a flower.', {
+    build: 'elephant',
+    coat: '#a9bfd8',
+    shade: '#879fbc',
+    face: '#ffc2cf',
+    len: 75,
+    speed: 0.9,
+    nerve: 165,
+  }),
+  H('henrietta', 'Henrietta', 'A hen. The passenger rides free.', {
+    build: 'hen',
+    coat: '#fff6e6',
+    shade: '#efd3a8',
+    face: '#f4485d',
+    len: 44,
+    speed: 1.05,
+  }),
+  H('snooze', 'Snooze', 'A koala. Awake, technically.', {
+    build: 'koala',
+    coat: '#aeb8c7',
+    shade: '#8a95a6',
+    face: '#ffe3e6',
+    len: 47,
+    speed: 0.85,
+  }),
+  H('stretch', 'Stretch', 'A giraffe. Still growing into the scarf.', {
+    build: 'giraffe',
+    coat: '#ffd36b',
+    shade: '#d98d3c',
+    face: '#fff0cc',
+    len: 70,
+    nerve: 160,
+  }),
 ];
 const INK = '#2a2430';
 /* The odd ones out: each drawn from the side, facing right, in the same flat style as the rest. */
 const FLAT = {
   ...SITTERS,
-  capybara({ sp, t, B, S, eye, cheek, leg, layer }) {
+  ...SHAPED,
+  capybara({ sp, t, toss, B, S, eye, cheek, leg, layer }) {
     leg(-0.18);
     leg(0.14);
     layer();
@@ -156,8 +217,9 @@ const FLAT = {
     B(0.385, -0.075 + n, 0.024, 0.018, INK);
     eye(0.22, -0.1 + n, 0.03);
     cheek(0.21, -0.02 + n);
-    B(0.19, -0.27 + n, 0.075, 0.07, '#ff9d2e');
-    S('#46b05c', 0.026, 0.19, -0.335 + n, 0.22, -0.37 + n, 0.255, -0.36 + n);
+    const y = n - toss * 0.34;
+    B(0.19, -0.27 + y, 0.075, 0.07, '#ff9d2e');
+    S('#46b05c', 0.026, 0.19, -0.335 + y, 0.22, -0.37 + y, 0.255, -0.36 + y);
   },
   pig({ sp, t, B, P, eye, cheek, leg, layer }) {
     leg(-0.17);
@@ -330,7 +392,7 @@ function beastShape(
   sp,
   t,
   L,
-  { walk = 0, step = 0, face = 1, leap, asleep = false, happy = false, tuck = false } = {},
+  { walk = 0, step = 0, face = 1, leap, asleep = false, happy = false, tuck = false, toss = 0 } = {},
   layer,
 ) {
   const speed = walk;
@@ -410,6 +472,7 @@ function beastShape(
       asleep,
       happy,
       tuck,
+      toss,
       eye,
       cheek,
       leg,
