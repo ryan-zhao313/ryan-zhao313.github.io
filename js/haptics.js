@@ -25,12 +25,13 @@ const FEEL = {
   pull: 12,
   leap: [30, 40, 45],
   catch: [18, 60, 32],
+  golden: [18, 40, 18, 40, 18, 40, 60],
   home: [16, 50, 24],
   miss: 24,
   finale: [18, 60, 18, 60, 40],
 };
 /* The big moments are worth a few ticks in a row on an iPhone. */
-const TIMES = { strike: 4, leap: 3, catch: 3 };
+const TIMES = { strike: 4, leap: 3, catch: 3, golden: 5 };
 export const coarse = matchMedia('(pointer: coarse)').matches;
 const shakes = coarse && typeof navigator.vibrate === 'function';
 export const iphone =

@@ -4,32 +4,10 @@ import { WET, even } from './water.js';
 import { buzz, coarse } from './haptics.js';
 import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
-const RAIN = 0.04;
 const PENTA = [0, 2, 4, 7, 9];
 const MADE = { ...WET, ...HERD_CALLS, ...DOG_BARKS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
-/** Light rain on a street, recorded by BonnyOrbit (freesound.org/s/380651, public domain), slowed down a little and softened. The steady background is what makes it sound like rain, so leave it in. Its end is blended into its start, so that it loops without a seam. */
-async function loadRain(c) {
-  const r = await fetch(new URL('../sounds/rain.mp3', import.meta.url));
-  if (!r.ok) throw r.status;
-  const raw = await c.decodeAudioData(await r.arrayBuffer()),
-    sr = raw.sampleRate,
-    skip = Math.floor(sr * 0.1),
-    over = Math.floor(sr * 1.5),
-    n = raw.length - skip * 2 - over,
-    buf = c.createBuffer(raw.numberOfChannels, n, sr);
-  for (let ch = 0; ch < raw.numberOfChannels; ch++) {
-    const d = raw.getChannelData(ch).subarray(skip),
-      out = d.slice(0, n);
-    for (let i = 0; i < over; i++) {
-      const k = i / over;
-      out[i] = d[i] * Math.sqrt(k) + d[n + i] * Math.sqrt(1 - k);
-    }
-    buf.copyToChannel(out, ch);
-  }
-  return buf;
-}
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
 export class Band {
   constructor(ctx) {
@@ -197,37 +175,6 @@ export class Band {
     this.music.disconnect();
     this.music = this.c.createGain();
     this.music.connect(this.duck);
-  }
-  /** Fades the rain in under the music, or out again. It is fetched on the first rainy day only, and the game stays quiet if that fails. */
-  rain(on) {
-    const c = this.c;
-    this.raining = on;
-    if (on && !this.shower) {
-      if (this.takes.rain) this.pour();
-      else
-        this.fetchRain ??= loadRain(c)
-          .then(buf => {
-            this.takes.rain = buf;
-            this.rain(this.raining);
-          })
-          .catch(() => {
-            this.fetchRain = null;
-          });
-    }
-    if (this.shower) {
-      this.shower.gain.cancelScheduledValues(c.currentTime);
-      this.shower.gain.setTargetAtTime(on ? RAIN : 0, c.currentTime, on ? 1.2 : 0.5);
-    }
-  }
-  pour() {
-    const c = this.c,
-      s = c.createBufferSource();
-    s.buffer = this.takes.rain;
-    s.loop = true;
-    this.shower = c.createGain();
-    this.shower.gain.value = 0;
-    s.connect(this.shower).connect(this.duck);
-    s.start();
   }
   /** Works out one more take of a sound. It takes a few milliseconds, so this is done ahead, one at a time. */
   prepare(id) {
@@ -516,6 +463,17 @@ const FX = {
     0.53,
     (b, t, o, fresh) => (fresh ? [0, 2, 4, 5, 7] : [0, 2, 5]).forEach((k, i) => b.note(k, t + i * 0.1, 0.1, o)),
   ],
+  /* A quick run up the scale, a warm chord to land on, then a few high sparkles falling away. */
+  golden: [
+    4,
+    2.2,
+    0.58,
+    (b, t, o) => {
+      [0, 2, 4, 5, 7, 9].forEach((k, i) => b.note(k, t + i * 0.075, 0.07 + i * 0.006, o));
+      [0, 5, 7, 9].forEach(k => b.note(k, t + 0.56, 0.045, o));
+      [14, 12, 13, 10, 12].forEach((k, i) => b.note(k, t + 0.86 + i * 0.13, 0.045 - i * 0.006, o));
+    },
+  ],
   home: [
     3,
     1.1,
@@ -659,7 +617,6 @@ export const sound = {
       band = this.band;
     band.master.gain.cancelScheduledValues(c.currentTime);
     band.master.gain.setTargetAtTime(this.loudness, c.currentTime, 0.5);
-    band.rain(this.day.weather === 'rain');
     if (!fresh) return;
     band.newTune();
     this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed);

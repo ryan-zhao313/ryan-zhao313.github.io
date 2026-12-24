@@ -1,4 +1,4 @@
-import { TAU, clamp, smooth, store } from './math.js';
+import { TAU, clamp, lerp, smooth, store } from './math.js';
 import { puffy } from './puffy.js';
 
 const INK = '#1b1d24',
@@ -13,6 +13,7 @@ export const DOGS = [
     id: 'collie',
     thigh: '#343945',
     lie: [0.117, 1.7, -0.08],
+    neck: 0.07,
     name: 'Border collie',
     head: [0.31, -0.17],
     lash: '#c3c9d6',
@@ -22,7 +23,7 @@ export const DOGS = [
     paw: '#fff',
     hips: [-0.2, 0.1],
     gait: { beat: [0, H, H, 0], reach: 0.28, lift: 0.05, quick: 1, hop: 0.035, rock: 0 },
-    draw({ tilt, tail, B, P, S, plume, eye, layer, wag, nod }) {
+    draw({ tilt, tail, B, P, S, plume, eye, collar, tag, layer, wag, nod }) {
       const coat = '#30343f',
         white = '#fff',
         flap = '#4a4f5e';
@@ -42,8 +43,8 @@ export const DOGS = [
       ])
         B(px, py, q, q, white);
       B(0.14, 0.04, 0.13, 0.15, white);
-      S('#ff4d4f', 0.05, 0.075, -0.075, 0.15, 0.015, 0.28, -0.005);
-      B(0.225, 0.05, 0.029, 0.029, '#ffd034');
+      collar('#ff4d4f', 0.05, [0.075, -0.075, 0.15, 0.015, 0.28, -0.005], [0.205, -0.09, 0.165, 0.05, 0.23, 0.17]);
+      tag('#ffd034', 0.029, [0.225, 0.05], [0.198, 0.09]);
       layer();
       tilt(0.24, -0.18);
       const x = 0.24,
@@ -66,6 +67,7 @@ export const DOGS = [
     id: 'ruby',
     thigh: '#3c404c',
     lie: [0.127, 1.5, -0.16],
+    neck: 0.08,
     name: 'Ruby',
     lash: '#c3c9d6',
     head: [0.225, -0.16],
@@ -75,7 +77,7 @@ export const DOGS = [
     paw: '#fff',
     hips: [-0.2, 0.1],
     gait: { beat: [0, H, H, 0], reach: 0.25, lift: 0.085, quick: 1.05, hop: 0.05, rock: 0 },
-    draw({ tilt, tail, B, P, S, plume, eye, layer, wag, nod, right, mood }) {
+    draw({ tilt, tail, B, P, S, plume, eye, collar, layer, wag, nod, right, mood }) {
       const coat = '#383c47',
         silver = '#e4e8ef';
       tail(-0.25, 0.02, () => {
@@ -83,8 +85,8 @@ export const DOGS = [
       });
       B(-0.05, 0.05, 0.29, 0.17, coat);
       B(0.13, 0.05, 0.13, 0.15, coat);
-      P(silver, [0.12, 0.03], [0.24, 0.03], [0.215, 0.12], [0.17, 0.175], [0.135, 0.11]);
-      S('#ff7a2f', 0.052, 0.025, -0.1, 0.11, 0.1, 0.25, 0.01);
+      P(silver, [0.124, 0.045], [0.236, 0.045], [0.215, 0.12], [0.17, 0.175], [0.135, 0.11]);
+      collar('#e0641c', 0.036, [0.025, -0.1, 0.11, 0.1, 0.25, 0.01], [0.185, -0.09, 0.135, 0.03, 0.205, 0.15]);
       layer();
       tilt(0.2, -0.17, 0.82);
       const x = 0.2,
@@ -119,6 +121,7 @@ export const DOGS = [
   {
     id: 'dachshund',
     lie: [0.007, 0.9, -0.24],
+    neck: 0.03,
     name: 'Dachshund',
     head: [0.36, -0.03],
     size: 66,
@@ -127,7 +130,7 @@ export const DOGS = [
     short: 0.11,
     hips: [-0.31, 0.15],
     gait: { beat: [0, H, H / 2, H * 1.5], reach: 0.34, lift: 0.035, quick: 1.6, hop: 0.012, rock: 0.02 },
-    draw({ tilt, tail, B, S, eye, layer, wag, nod }) {
+    draw({ tilt, tail, B, S, eye, collar, tag, layer, wag, nod }) {
       const coat = '#8d4a28',
         tan = '#d18a4c';
       tail(-0.38, 0.12, () => {
@@ -136,8 +139,8 @@ export const DOGS = [
       B(-0.05, 0.155, 0.4, 0.135, coat);
       B(0.21, 0.16, 0.13, 0.12, tan);
       S(coat, 0.23, 0.2, 0.12, 0.27, 0.02);
-      S('#2fae7a', 0.05, 0.125, 0.045, 0.19, 0.135, 0.325, 0.14);
-      B(0.285, 0.172, 0.028, 0.028, '#ffd034');
+      collar('#2fae7a', 0.05, [0.125, 0.045, 0.19, 0.135, 0.325, 0.14], [0.245, 0, 0.25, 0.11, 0.322, 0.182]);
+      tag('#ffd034', 0.028, [0.285, 0.172], [0.292, 0.15]);
       layer();
       tilt(0.31, -0.05);
       const x = 0.31,
@@ -156,6 +159,7 @@ export const DOGS = [
     id: 'golden',
     thigh: '#efb457',
     lie: [0.15, 1.1, -0.24],
+    neck: 0.06,
     joy: true,
     name: 'Golden retriever',
     head: [0.28, -0.15],
@@ -164,7 +168,7 @@ export const DOGS = [
     leg: ['#e0a04a', '#e0a04a'],
     hips: [-0.21, 0.12],
     gait: { beat: [0, 0.8, H, H + 0.8], reach: 0.34, lift: 0.06, quick: 0.8, hop: 0.05, rock: 0.045 },
-    draw({ tilt, tail, B, S, eye, cheek, wag, nod }) {
+    draw({ tilt, tail, B, S, eye, cheek, collar, tag, wag, nod }) {
       const coat = '#efb457',
         light = '#fbdc9f';
       tail(-0.3, 0.02, () => {
@@ -176,8 +180,8 @@ export const DOGS = [
       B(-0.05, 0.06, 0.3, 0.13, coat);
       B(0.17, 0.07, 0.125, 0.16, light);
       S(coat, 0.22, 0.13, 0.02, 0.22, -0.12);
-      S('#ff6b57', 0.05, 0.09, -0.06, 0.17, 0.015, 0.29, 0.02);
-      B(0.24, 0.06, 0.03, 0.03, '#fff');
+      collar('#ff6b57', 0.05, [0.09, -0.06, 0.17, 0.015, 0.29, 0.02], [0.215, -0.11, 0.2, 0.04, 0.268, 0.128]);
+      tag('#fff', 0.03, [0.24, 0.06], [0.236, 0.08]);
       tilt(0.25, -0.18);
       const x = 0.25,
         y = -0.18 + nod;
@@ -319,6 +323,7 @@ export function drawTrick(c, dog, trick, k, t, L) {
     pose.front = e * (-0.2 - Math.sin(t * 9 + 1) * 0.4);
     pose.apart = -e * Math.sin(t * 9) * 0.5;
     pose.tuck = 1 - e * 0.15;
+    pose.over = e;
     pose.head = e * dog.lie[1];
     pose.tail = e * (dog.lie[3] ?? -1.1);
   }
@@ -411,6 +416,8 @@ function shape(c, dog, t, L, run, face, step, layer) {
   c.scale(turned(face), 1);
   const nod = walk(c, dog, L, run, step, layer);
   const mood = dog.mood ?? (run > 0.3 ? 'run' : (performance.now() / 1000) % 9 > 6 ? 'play' : 'rest');
+  const over = dog.pose?.over ?? 0,
+    ease = (stand, lie) => stand.map((v, i) => lerp(v, lie[i], over));
   const pen = {
     B,
     layer,
@@ -428,7 +435,7 @@ function shape(c, dog, t, L, run, face, step, layer) {
     },
     /* Turns everything drawn after it, which is the head, about the neck; `k` makes it smaller. */
     tilt(x, y, k = 1) {
-      c.translate(L * (x - 0.05), L * (y + 0.12));
+      c.translate(L * (x - 0.05 + over * (dog.neck ?? 0)), L * (y + 0.12));
       c.rotate(dog.pose?.head ?? 0);
       c.scale(k, k);
       c.translate(-L * (x - 0.05), -L * (y + 0.12));
@@ -453,6 +460,9 @@ function shape(c, dog, t, L, run, face, step, layer) {
       else c.lineTo(L * p[2], L * p[3]);
       c.stroke();
     },
+    /* Collars and their tags have a second place, for a dog on its back: there the head no longer hangs over the front of the neck. */
+    collar: (col, w, stand, lie) => pen.S(col, w, ...ease(stand, lie)),
+    tag: (col, r, stand, lie) => B(...ease(stand, lie), r, r, col),
     /* A tail like a brush: it follows the curve a, b, c to a point, with tufts along its lower edge. */
     plume(col, [ax, ay], [bx, by], [cx, cy], size, tuft, end) {
       const part = (from, col) => {

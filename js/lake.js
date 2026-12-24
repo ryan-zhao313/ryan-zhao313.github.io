@@ -135,8 +135,9 @@ function burst(x, y, n, kind, power = 1) {
     });
   }
 }
-/** Now and then a golden fish swims through, for three quarters of a minute. */
-let wait = 25;
+/** Every few minutes, if you are lucky, a golden fish swims through for three quarters of a minute. */
+const longWait = () => 150 + Math.random() * 210;
+let untilGolden = longWait();
 function glint(w, dt) {
   const f = fish.find(o => o.sp.golden);
   if (f) {
@@ -147,8 +148,8 @@ function glint(w, dt) {
     if (f.bye && f.fade <= 0) fish.splice(fish.indexOf(f), 1);
     return;
   }
-  if (mode !== 'show' && (wait -= dt) < 0) {
-    wait = 60 + Math.random() * 60;
+  if (mode !== 'show' && (untilGolden -= dt) < 0) {
+    untilGolden = longWait();
     const g = newFish(
       w,
       FISH.find(o => o.golden),
@@ -389,7 +390,7 @@ function landing(w, dt) {
     last = g.sp;
     shown = w.t;
     const fresh = book.add(g.sp.id, Math.round(g.size));
-    sound.fx(g.sp.golden ? 'finale' : 'catch', fresh);
+    sound.fx(g.sp.golden ? 'golden' : 'catch', fresh);
     tally(true);
     showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => next(w) });
     w.hint('');
@@ -742,7 +743,7 @@ const scene = {
   },
   start(w) {
     fish = [];
-    wait = 25;
+    untilGolden = longWait();
     for (let i = 0; i < crowd(w); i++) {
       const f = newFish(w);
       f.fade = 1;
