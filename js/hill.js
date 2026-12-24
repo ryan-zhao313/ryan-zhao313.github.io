@@ -12,23 +12,23 @@ const slot = i => { if (i === 0) return { x: 0, y: 14 }; const n = total - 1, k 
 const clearOf = (o, nx, ny) => Math.abs(nx) * (o.sp.len * .58 + 17) + (ny > 0 ? ny * (o.sp.len + 6) : -ny * 36);
 
 const scene = {
-  sorts: true, trees: 18,
+  sorts: true, trees: 18, near: .72,
   treeAt: (x, y, w) => (Math.min(x, w.W - x) < 62 || y < 96 || y > w.H - 8) && Math.hypot(x - pen.x, y - pen.y) > pen.r + 90,
   shape(w, r) {
     const side = r() < .5 ? .2 : .8, low = r() < .5;
-    pen.r = w.tall ? 134 : clamp(w.H * .22, 142, 168); pen.x = w.tall ? w.W * .5 : w.W * side; pen.y = w.tall ? w.H * (low ? .7 : .28) : w.H * r.range(.4, .6);
+    pen.r = w.tall ? 110 : clamp(w.H * .22, 142, 168); pen.x = w.tall ? w.W * .5 : w.W * side; pen.y = w.tall ? low ? w.floor - pen.r - 30 : pen.r + 116 : w.H * r.range(.4, .6);
     pen.gate = Math.atan2(w.H / 2 - pen.y, w.W / 2 - pen.x) + r.range(-.25, .25);
-    const px = w.tall ? r.range(.3, .7) : 1 - side + (side > .5 ? r.range(.05, .2) : -r.range(.05, .2)); w.pond = { x: px * w.W, y: (w.tall ? (low ? .24 : .74) : r.range(.24, .76)) * w.H, r: r.range(70, 125), k: r.range(.7, 1.4) };
+    const px = w.tall ? r.range(.3, .7) : 1 - side + (side > .5 ? r.range(.05, .2) : -r.range(.05, .2)); w.pond = { x: px * w.W, y: (w.tall ? (low ? .26 : .8) : r.range(.24, .76)) * w.floor, r: w.tall ? r.range(60, 90) : r.range(70, 125), k: r.range(.7, 1.4) };
   },
   land(x, y, w, n) { const p = w.pond, d = Math.hypot((x - p.x) * p.k, (y - p.y) / p.k) / p.r; return clamp(-.62 + d * .6 + (n(x / 60, y / 60) - .5) * .3, -.8, .55) + (d > 1.8 ? (n(x / 210, y / 210) - .5) * .8 : 0) * smooth(1.8, 2.6, d); },
   start(w) {
-    total = w.tall ? 6 : 8;
+    total = w.tall ? 5 : 8;
     const put = [{ x: w.W / 2, y: w.H / 2 }];
     herd = rng(w.day.seed * 71).shuffle(HERD).slice(0, total).map(sp => {
-      let p; for (let i = 0; i < 300; i++) { p = { x: w.r.range(.1, .9) * w.W, y: w.r.range(.15, .85) * w.H }; if (w.landAt(p.x, p.y) > .16 && Math.hypot(p.x - pen.x, p.y - pen.y) > pen.r + 90 && put.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 120)) break; } put.push(p);
+      let p; for (let i = 0; i < 300; i++) { p = { x: w.r.range(.1, .9) * w.W, y: w.r.range(.15, w.tall ? .95 : .85) * w.floor }; if (w.landAt(p.x, p.y) > .16 && Math.hypot(p.x - pen.x, p.y - pen.y) > pen.r + 90 && put.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 120)) break; } put.push(p);
       return { sp, ...p, vx: 0, vy: 0, step: 0, t: w.r.range(0, 9), asleep: !!sp.sleepy, home: false, graze: w.r.range(0, 4), panic: 0, way: w.r.range(0, TAU), side: w.r() < .5 ? 1 : -1, face: 1, cheer: 0 };
     });
-    dog.x = w.W / 2; dog.y = w.H / 2;
+    dog.x = w.W / 2; dog.y = w.floor / 2;
     const r = buildWall(w);
     flowers = Array.from({ length: 26 }, () => ({ x: r() * w.W, y: r() * w.H, s: r.range(4, 6), c: r.pick(['#ffffff', '#ffe066', '#ff9db5']) })).filter(f => w.landAt(f.x, f.y) > .17 && Math.hypot(f.x - pen.x, f.y - pen.y) > pen.r + 20);
     tufts = Array.from({ length: 34 }, () => ({ x: r() * w.W, y: r() * w.H, s: r.range(9, 14) })).filter(f => w.landAt(f.x, f.y) > .17 && Math.hypot(f.x - pen.x, f.y - pen.y) > pen.r + 20);
@@ -44,7 +44,7 @@ const scene = {
     for (const o of herd) { const d = Math.hypot(o.x - dog.x, o.y - dog.y); if (o.home || d > 270) continue; if (o.asleep) { o.asleep = false; w.hint(`${o.sp.name} is up. Reluctantly.`); } o.panic = 1; const k = (270 - d) * .7 * o.sp.speed; o.vx += (o.x - dog.x) / (d || 1) * k; o.vy += (o.y - dog.y) / (d || 1) * k; }
   },
   update(w, dt) {
-    const P = w.pointer, tx = P.seen ? P.x : dog.x, ty = P.seen ? P.y : dog.y, dx = tx - dog.x, dy = ty - dog.y, far = Math.hypot(dx, dy), want = far < 10 ? 0 : Math.min(330, far * 3.4);
+    const P = w.pointer, tx = P.seen ? P.x : dog.x, ty = P.seen ? w.tall ? clamp(P.y, 110, w.floor - 8) : P.y : dog.y, dx = tx - dog.x, dy = ty - dog.y, far = Math.hypot(dx, dy), want = far < 10 ? 0 : Math.min(330, far * 3.4);
     dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { if (Math.abs(dx) > 12) dog.side = Math.sign(dx); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } dog.face = lerp(dog.face, dog.side, Math.min(1, dt * 14)); dog.t += dt * (.3 + dog.v / 260); dog.step += pace(dog.v, 84, 15) * dt;
     const wall = Math.hypot(dog.x - pen.x, dog.y - pen.y), side = Math.atan2(dog.y - pen.y, dog.x - pen.x); const up = dog.z; dog.z = Math.abs(angleTo(side, pen.gate)) < pen.half ? 0 : 46 * smooth(52, 8, Math.abs(wall - pen.r)); if (!up && dog.z) sound.fx('hop');
     for (const o of herd) { const x = dog.x - o.x, y = dog.y - o.y, d = Math.hypot(x, y) || 1, gap = 34 + o.sp.len * .6; if (d < gap && !dog.z) { dog.x += x / d * (gap - d) * Math.min(1, dt * 12); dog.y += y / d * (gap - d) * Math.min(1, dt * 12); } }
@@ -59,7 +59,7 @@ const scene = {
         if (d < o.sp.nerve) { const f = (1 - d / o.sp.nerve) * 760 * o.sp.speed, turn = o.sp.contrary ? .75 * Math.sin(o.t * .5) : 0; ax += (ex * Math.cos(turn) - ey * Math.sin(turn)) / d * f; ay += (ex * Math.sin(turn) + ey * Math.cos(turn)) / d * f; o.panic = Math.max(o.panic, .3); }
         if (loose.length > 1) { const hx = mx - o.x, hy = my - o.y, hd = Math.hypot(hx, hy) || 1; if (hd > 70) { ax += hx / hd * 26 * o.sp.flock * (1 + o.panic * 2); ay += hy / hd * 26 * o.sp.flock * (1 + o.panic * 2); } }
         o.graze -= dt; if (o.graze < 0) { o.graze = 2 + Math.random() * 5; o.way = Math.random() * TAU; } if (o.graze > 3.4) { ax += Math.cos(o.way) * 34 * o.sp.speed; ay += Math.sin(o.way) * 34 * o.sp.speed; }
-        const m = w.tall ? 66 : 92; ax += o.x < m ? (m - o.x) * 14 : o.x > w.W - m ? (w.W - m - o.x) * 14 : 0; ay += o.y < 125 ? (125 - o.y) * 14 : o.y > w.H - m ? (w.H - m - o.y) * 14 : 0;
+        const m = w.tall ? 66 : 92, low = w.floor - (w.tall ? 26 : m); ax += o.x < m ? (m - o.x) * 14 : o.x > w.W - m ? (w.W - m - o.x) * 14 : 0; ay += o.y < 125 ? (125 - o.y) * 14 : o.y > low ? (low - o.y) * 14 : 0;
         const lh = w.landAt(o.x, o.y); if (lh < .12) { const [gx, gy] = w.uphill(o.x, o.y); ax += gx * (.12 - lh) * 4200; ay += gy * (.12 - lh) * 4200; }
         const atGate = Math.abs(angleTo(Math.atan2(cy, cx), pen.gate)); if (cd < pen.r + 160 && atGate < .85 && o.panic > .1) { ax -= cx / cd * 150; ay -= cy / cd * 150; const off = angleTo(Math.atan2(cy, cx), pen.gate); ax += -cy / cd * off * 170; ay += cx / cd * off * 170; }
       }

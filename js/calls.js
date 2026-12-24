@@ -25,5 +25,12 @@ export const HERD_CALLS = {
   hedgehog: sr => row(sr, [0, sniff(sr, .06, 1.3, .5)], [.1, sniff(sr, .06, 1.3, .5)], [.2, sniff(sr, .05, 1, .5)], [.33, peep(sr, { len: .09, pitch: [[0, 950], [1, 1300]], parts: [1, .1], loud: POP })]),
   sprint: sr => row(sr, [0, peep(sr, { len: .15, pitch: [[0, 480], [1, 430]] })], [.24, peep(sr, { len: .28, pitch: [[0, 460], [.4, 470], [1, 620]] })]),
 };
+const RASP = [62, .02, .4], bark = (sr, len, low, top, end) => peep(sr, { len, pitch: [[0, low], [.28, top], [.5, top * .93], [1, end]], parts: [1, .5, .28, .14], loud: POP, air: .25, wob: RASP });
+/* The dog: one small woof, two friendly barks, and a tiny growl that ends in one. */
+export const DOG_BARKS = {
+  woof: sr => bark(sr, .15, 330, 560, 290),
+  arf: sr => row(sr, [0, bark(sr, .13, 380, 640, 330)], [.24, bark(sr, .15, 380, 600, 300)]),
+  ruff: sr => row(sr, [0, peep(sr, { len: .15, pitch: [[0, 260], [1, 330]], parts: [1, .4, .2], loud: [[0, 0], [.7, .4], [1, .2]], wob: [30, .02, .85] })], [.13, bark(sr, .16, 360, 600, 300)]),
+};
 /** One paw on grass: only the rustle. */
 export const grass = sr => sniff(sr, .07, 1, .2);

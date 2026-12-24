@@ -45,12 +45,27 @@ export function getDay() {
 }
 const root = document.documentElement, skyOf = name => PALETTES[name === 'stars' ? 'night' : getDay().time].mid;
 const keepSky = sky => { try { sessionStorage.setItem('pib-curtain', sky); } catch { /* the next page falls back to the water */ } };
-/** Fades to the colour of the next page, which opens from that same colour once it has something to show. */
-function travel(sky, go) {
+/* What belongs to the page on show. It ends when another page takes its place. */
+let life = new AbortController(), trip = 0;
+export const signal = () => life.signal;
+const on = (target, type, fn) => target.addEventListener(type, fn, { signal: life.signal });
+const VERSION = new URL(import.meta.url).searchParams.get('v'), ran = new Set([document.querySelector('script[type=module]')?.src]);
+const nameOf = path => path.split('/').pop().replace('.html', '');
+/** Fades out and swaps the next page into this one. Phones only let sound carry on while the page itself stays. */
+async function travel(sky, url, how) {
+  const mine = ++trip, faded = new Promise(go => { setTimeout(go, 1200); root.addEventListener('animationend', e => { if (e.animationName === 'curtain') go(); }, { signal: life.signal }); });
   keepSky(sky); root.style.setProperty('--curtain', sky); root.dataset.curtain = 'shut'; sound.leave();
-  // A busy page can start the fade late, so leave when it ends and not after a fixed time.
-  const late = setTimeout(go, 1200); root.addEventListener('animationend', e => { if (e.animationName === 'curtain') { clearTimeout(late); go(); } });
+  try {
+    const [html] = await Promise.all([fetch(url).then(r => r.ok ? r.text() : Promise.reject(r.status)), faded]); if (mine !== trip) return;
+    const next = new DOMParser().parseFromString(html, 'text/html'), src = new URL(next.querySelector('script[type=module]').getAttribute('src'), url);
+    if (src.searchParams.get('v') !== VERSION) throw new Error('A newer version is out');
+    life.abort(); life = new AbortController();
+    if (how) history[how](null, '', url); document.title = next.title; document.body.className = next.body.className; document.body.replaceChildren(...next.body.childNodes); scrollTo(0, 0); root.dataset.curtain = 'held';
+    // A script runs once per address, so a page seen before needs a new one to start afresh.
+    if (ran.has(src.href)) src.searchParams.set('n', trip); ran.add(src.href); await import(src.href);
+  } catch { if (mine === trip) { if (how === 'pushState') location.href = url; else if (how) location.replace(url); else location.reload(); } }
 }
+addEventListener('popstate', () => travel(skyOf(nameOf(location.pathname)), location.href));
 export const arrive = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (root.dataset.curtain === 'held') root.dataset.curtain = 'open'; }));
 export function newDay(time) {
   if (root.dataset.curtain === 'shut') return;
@@ -64,7 +79,7 @@ export function newDay(time) {
   store.set('sessionStorage', 'pib-day', seed);
   const url = new URL(location.href);
   url.searchParams.delete('day');
-  travel(PALETTES[time ?? next].mid, () => location.replace(url));
+  travel(PALETTES[time ?? next].mid, url.href, 'replaceState');
 }
 
 export const book = {
@@ -174,7 +189,7 @@ class Ground {
 /* ---------- the stage: sizes, input, loop, weather and controls ---------- */
 
 export function stage(name, scene) {
-  const day = getDay();
+  const day = getDay(), gone = life.signal;
   if (scene.time) day.time = scene.time;
   if (scene.weather) { day.weather = scene.weather; }
   const pal = PALETTES[day.time];
@@ -184,6 +199,7 @@ export function stage(name, scene) {
   const ground = new Ground(back, pal, day);
   const r = rng(day.seed * 31 + name.length * 977);
   let rings = [];
+  gone.addEventListener('abort', () => { ground.gl?.getExtension('WEBGL_lose_context')?.loseContext(); front.width = 0; });
   const world = {
     name, day, pal, r, W: 0, H: 0, t: 0, ctx,
     pointer: { x: 0, y: 0, vx: 0, vy: 0, down: false, seen: false, keys: false },
@@ -200,19 +216,19 @@ export function stage(name, scene) {
     spot(lo, hi, test = () => true) {
       let best = null, miss = Infinity;
       for (let i = 0; i < 400; i++) {
-        const x = r.range(.06, .94) * world.W, y = r.range(.1, .9) * world.H, h = world.landAt(x, y);
+        const x = r.range(.06, .94) * world.W, y = r.range(.1, .9) * world.floor, h = world.landAt(x, y);
         const off = Math.max(0, lo - h, h - hi) + (test(x, y) ? 0 : 1);
         if (off === 0) return { x, y };
         if (off < miss) { miss = off; best = { x, y }; }
       }
       return best;
     },
-    hint(text) { const el = document.getElementById('hint'); if (!el || el.textContent === text) return; el.textContent = text; if (!calm) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); },
+    hint(text) { const el = document.getElementById('hint'); if (gone.aborted || !el || el.textContent === text) return; el.textContent = text; if (!calm) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); },
   };
 
   let sharp = 1, frames = -120, spent = 0, stale = 1, slow = 0, easy = 0, rises = 0, trial = null, settled = false;
   function sharpen() {
-    const cw = innerWidth, ch = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (cw * ch))) * sharp, gd = Math.min(dpr, Math.sqrt(1.9e6 / (cw * ch)) * sharp);
+    const cw = front.clientWidth, ch = front.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (cw * ch))) * sharp, gd = Math.min(dpr, Math.sqrt(1.9e6 / (cw * ch)) * sharp);
     front.width = Math.round(cw * dpr); front.height = Math.round(ch * dpr); back.width = Math.round(cw * gd); back.height = Math.round(ch * gd); world.px = dpr * world.scale; stale = 1;
   }
   /** Softens the picture only when the page has been slow for a few seconds and it truly helps, and sharpens it again once all is smooth. */
@@ -225,9 +241,11 @@ export function stage(name, scene) {
     if (slow === 3 && sharp > .5) { trial = { was: sharp, before: mean }; set(sharp > .75 ? .7 : .5); } else if (easy === 5 && sharp < 1 && rises < 2) { rises++; set(sharp < .7 ? .7 : 1); }
   }
   function resize() {
-    const cw = innerWidth, ch = innerHeight, oldW = world.W, oldH = world.H;
-    const s = Math.max(.6, Math.sqrt(cw * ch / (1440 * 900)));
+    const cw = front.clientWidth, ch = front.clientHeight, oldW = world.W, oldH = world.H;
+    const s = Math.max(Math.min(cw, ch) < 520 ? scene.near ?? .6 : .6, Math.sqrt(cw * ch / (1440 * 900)));
     world.scale = s; world.W = cw / s; world.H = ch / s; world.tall = ch > cw * 1.05;
+    // On a phone the caption, two lines of it, and the tabs cover the bottom.
+    const tabs = document.getElementById('places')?.getBoundingClientRect().top ?? 0; world.floor = tabs > ch / 2 ? (tabs - 78) / s : world.H;
     sharpen();
     const w = 240, h = Math.max(60, Math.round(w * world.H / world.W)), d = new Float32Array(w * h);
     const noise = makeNoise(day.seed + name.length * 13);
@@ -249,13 +267,13 @@ export function stage(name, scene) {
     try { front.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     scene.press?.(world);
   });
-  addEventListener('pointermove', e => { if (e.isPrimary) { place(e); if (!P.seen) { P.vx = P.vy = 0; } P.seen = true; } });
+  on(window, 'pointermove', e => { if (e.isPrimary) { place(e); if (!P.seen) { P.vx = P.vy = 0; } P.seen = true; } });
   const lift = () => { if (P.down) { P.down = false; scene.release?.(world); } };
-  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, o => { if (o.isPrimary) lift(); });
+  for (const e of ['pointerup', 'pointercancel']) on(window, e, o => { if (o.isPrimary) lift(); });
   front.addEventListener('contextmenu', e => e.preventDefault());
 
   const held = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  addEventListener('keydown', e => {
+  on(window, 'keydown', e => {
     document.body.classList.add('keys');
     if (e.target.closest?.('a,button') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (ARROWS[e.key]) {
@@ -268,11 +286,11 @@ export function stage(name, scene) {
       if (!P.down) { P.down = true; scene.press?.(world); }
     }
   });
-  addEventListener('keyup', e => { held.delete(e.key); if (e.key === ' ' || e.key === 'Enter') lift(); });
-  addEventListener('blur', () => { held.clear(); lift(); });
+  on(window, 'keyup', e => { held.delete(e.key); if (e.key === ' ' || e.key === 'Enter') lift(); });
+  on(window, 'blur', () => { held.clear(); lift(); });
 
   sound.setup(name, day);
-  addEventListener('pageshow', e => { if (e.persisted && store.get('sessionStorage', 'pib-day', day.seed) !== day.seed) location.reload(); });
+  on(window, 'pageshow', e => { if (e.persisted && store.get('sessionStorage', 'pib-day', day.seed) !== day.seed) location.reload(); });
   buildControls(name, day, scene);
 
   /** Trees stand on the land near the edges and lean away when the pointer brushes past. */
@@ -321,7 +339,7 @@ export function stage(name, scene) {
 
   let last = 0, stopped = false;
   function tick(now) {
-    if (stopped) return;
+    if (stopped || gone.aborted) return;
     requestAnimationFrame(tick);
     /* Half speed while another app has the focus. */
     const away = !document.hasFocus(); if (away && now - last < 30) return;
@@ -364,7 +382,7 @@ export function stage(name, scene) {
   }
 
   let timer;
-  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(resize, 120); });
+  on(window, 'resize', () => { clearTimeout(timer); timer = setTimeout(resize, 120); });
   resize();
   scene.start(world);
   requestAnimationFrame(now => { last = now; tick(now); arrive(); });
@@ -377,12 +395,11 @@ const PLACES = [['lake', 'Lake'], ['hill', 'Hill'], ['stars', 'Tarn'], ['book', 
 /** Moves the dark highlight to one tab. */
 function here(name) { for (const a of document.querySelectorAll('#places a')) if (a.dataset.place === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
 export function buildNav(name) {
-  const ahead = document.createElement('script'); ahead.type = 'speculationrules'; ahead.textContent = '{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}'; document.head.append(ahead);
   keepSky(skyOf(name));
-  document.addEventListener('click', e => {
+  on(document, 'click', e => {
     const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); if (a.getAttribute('aria-current') || root.dataset.curtain === 'shut') return;
-    const to = a.pathname.split('/').pop().replace('.html', ''); here(to); travel(skyOf(to), () => { location.href = a.href; });
+    const to = nameOf(a.pathname); here(to); travel(skyOf(to), a.href, 'pushState');
   });
   const nav = document.getElementById('places');
   if (!nav) return;
@@ -390,7 +407,7 @@ export function buildNav(name) {
     const a = document.createElement('a'); a.href = `${id}.html`; a.textContent = label;
     a.dataset.place = id; a.prepend(document.createElement('i')); nav.append(a);
   }
-  here(name); addEventListener('pageshow', e => { if (e.persisted) here(name); });
+  here(name); on(window, 'pageshow', e => { if (e.persisted) here(name); });
 }
 
 const SPEAKER = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3.500 9.500h3.300L11.500 5.500v13L6.800 14.500H3.500z"/>';
@@ -406,7 +423,7 @@ function buildControls(name, day, scene) {
   if (!box) return;
   const d = document.createElement('button'); d.type = 'button'; d.textContent = scene.again ?? 'New day';
   d.addEventListener('click', () => newDay(scene.time));
-  box.append(soundButton(), d); buildCursorPicker(box);
+  box.append(soundButton(), d); buildCursorPicker(box, life.signal);
   const words = document.getElementById('weather');
   if (words) { const [when, ...rest] = (scene.words ?? day.words).split(','), more = document.createElement('span'); more.textContent = `,${rest.join(',')}`; words.append(when, more); }
 }

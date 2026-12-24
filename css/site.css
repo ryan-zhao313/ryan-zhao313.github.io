@@ -31,7 +31,8 @@ html { cursor: url(../cursors/wand.svg) 6 6, auto; } html:active { cursor: url(.
 [data-cursor=leaf] { cursor: url(../cursors/leaf.svg) 5 5, auto; } [data-cursor=leaf]:active { cursor: url(../cursors/leaf-press.svg) 5 5, auto; }
 a, button { cursor: inherit; }
 #ground, #play { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#play { touch-action: none; outline: none; }
+/* One finger plays. Two can always zoom, or a page zoomed in from a button could never be zoomed back out. */
+.play, #play { touch-action: pinch-zoom; } #play { outline: none; }
 #play:focus-visible { outline: none; box-shadow: none; }
 .keys #play:focus-visible { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 6px var(--paper); }
 

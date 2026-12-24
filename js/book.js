@@ -1,5 +1,5 @@
 import { ALL, drawItem, fitFish, cm } from './creatures.js';
-import { sound, book, buildNav, arrive, soundButton, getDay, calm } from './core.js';
+import { sound, book, buildNav, arrive, soundButton, getDay, calm, signal } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
 buildNav('book'); document.getElementById('controls').append(soundButton()); sound.setup('home', getDay());
@@ -34,9 +34,9 @@ function paint(v) {
   if (!v.got) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ghost'); c.fillRect(0, 0, 360, 220); }
 }
 const eye = new IntersectionObserver(es => es.forEach(e => { const v = views.find(o => o.pic === e.target); if (v) v.seen = e.isIntersecting; }));
-let last = 0; const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; for (const v of views) if (v.seen && v.got) { v.t += dt; paint(v); } };
+const gone = signal(); let last = 0; const loop = now => { if (gone.aborted) return; requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; for (const v of views) if (v.seen && v.got) { v.t += dt; paint(v); } };
 if (!calm) requestAnimationFrame(loop);
 const forget = document.getElementById('forget'); let sure = 0;
 forget.addEventListener('click', () => { if (!sure) { forget.textContent = 'Press again to forget everyone'; sure = setTimeout(() => { sure = 0; forget.textContent = 'Forget everyone'; }, 3500); } else { clearTimeout(sure); sure = 0; forget.textContent = 'Forget everyone'; book.clear(); render(); } });
 render(); arrive();
-addEventListener('pageshow', e => { if (e.persisted) render(); });
+addEventListener('pageshow', e => { if (e.persisted) render(); }, { signal: gone });

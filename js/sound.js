@@ -1,10 +1,10 @@
 import { rng, store } from './math.js';
 import { turn, opening, playBar } from './music.js';
 import { WET, even } from './water.js';
-import { HERD_CALLS, grass } from './calls.js';
+import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
 const PENTA = [0, 2, 4, 7, 9];
-const MADE = { ...WET, ...HERD_CALLS, grass };
+const MADE = { ...WET, ...HERD_CALLS, ...DOG_BARKS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
@@ -46,26 +46,12 @@ export class Band {
   brush(t, vol, len = .16) { this.hiss(2600, t, len, vol, this.music); }
   /** A knuckle on wood: the body of every click. */
   wood(f, t, vol, out) { this.glide(f * 1.25, f, t, .07, vol, out); this.tone('sine', f * 2.6, t, .03, vol * .2, .003, out); this.hiss(900, t, .03, vol * .5, out); }
-  /** An animal's throat: a buzzy note through a soft filter, sliding from one pitch to another, with a wobble for bleats and buzzes. */
-  throat(from, to, t, len, vol, out, cut = 900, wobble = 0, rate = 9) {
-    const c = this.c, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; lp.type = 'lowpass'; lp.Q.value = 1.1; lp.frequency.setValueAtTime(cut * .6, t); lp.frequency.linearRampToValueAtTime(cut, t + len * .3); lp.frequency.linearRampToValueAtTime(cut * .5, t + len);
-    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.04, len * .25)); g.gain.setValueAtTime(vol, t + len * .55); g.gain.linearRampToValueAtTime(0, t + len);
-    if (wobble) { const l = c.createOscillator(), d = c.createGain(); l.frequency.value = rate; d.gain.value = wobble; l.connect(d).connect(o.frequency); l.start(t); l.stop(t + len); } o.connect(lp).connect(g).connect(out); o.start(t); o.stop(t + len + .02);
-  }
-  /** One bark: the voice jumps up and falls away while the mouth snaps open and shut. Its growl comes from a fast wobble and from overdriving the throat. */
-  woof(t, top, len, vol, out, mouth = 1) {
-    const c = this.c, v = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(), drive = c.createGain(), bite = c.createWaveShaper(), g = c.createGain(), rough = c.createOscillator(), rg = c.createGain();
-    v.type = 'sawtooth'; v.frequency.setValueAtTime(top * .55, t); v.frequency.exponentialRampToValueAtTime(top, t + len * .22); v.frequency.exponentialRampToValueAtTime(top * .8, t + len * .55); v.frequency.exponentialRampToValueAtTime(top * .42, t + len);
-    rough.type = 'triangle'; rough.frequency.value = 68 + Math.random() * 18; rg.gain.value = top * .11; rough.connect(rg).connect(v.frequency); n.buffer = this.noise; ng.gain.value = .4; drive.gain.value = 2.2; const curve = new Float32Array(257); for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 2.4); bite.curve = curve;
-    v.connect(drive); n.connect(ng).connect(drive); drive.connect(bite);
-    for (const [f, q, k] of [[480, 1.4, .5], [1050, 2, 1.7], [1850, 3, 1.5], [2900, 4, .7]]) { const p = c.createBiquadFilter(), pg = c.createGain(); p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f * mouth * .6, t); p.frequency.exponentialRampToValueAtTime(f * mouth * 1.15, t + len * .3); p.frequency.exponentialRampToValueAtTime(f * mouth * .55, t + len); pg.gain.value = k; bite.connect(p).connect(pg).connect(g); }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + len * .35); g.gain.exponentialRampToValueAtTime(vol * .02, t + len); g.gain.linearRampToValueAtTime(0, t + len + .03); g.connect(out);
-    for (const o of [v, rough]) { o.start(t); o.stop(t + len + .04); } n.start(t, Math.random() * 3, len + .04);
-  }
   /** Leaves or cloth: a few soft grains rather than one long hiss. */
   rustle(t, vol, out, n = 4, f = 1500) { for (let i = 0; i < n; i++) this.hiss(f * (.75 + Math.random() * .5), t + i * .045 + Math.random() * .015, .07, vol * (.6 + Math.random() * .4), out); }
+  /** Silences the notes the last tune still had waiting. */
+  newTune() { this.music.disconnect(); this.music = this.c.createGain(); this.music.connect(this.duck); }
   /** Works out one more take of a sound. It takes a few milliseconds, so this is done ahead, one at a time. */
-  prepare(id) { const sr = 22050, d = even(MADE[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
+  prepare(id) { const sr = DOG_BARKS[id] ? 32000 : 22050, d = even(MADE[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
   /** Plays any take but the last one, so that no two steps in a row are quite the same. */
   take(id, t, vol, out, vary = 0) {
     if (!this.takes[id]) this.prepare(id);
@@ -98,16 +84,7 @@ export class Band {
 }
 
 const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16, vol, o); b.glide(480 / big, 1050 / big, t + .07, .1, vol / 3, o); b.hiss(900, t, .22 * big, vol * .7, o); };
-/* The dog, with a measured trim. `p` nudges the pitch so that no two barks are quite the same. */
-export const BARKS = [
-  [.52, (b, t, o, p) => b.woof(t, 410 * p, .19, .1, o)],
-  [.46, (b, t, o, p) => { b.woof(t, 430 * p, .15, .1, o); b.woof(t + .25, 395 * p, .18, .1, o); }],
-  [.43, (b, t, o, p) => { b.throat(95 * p, 120 * p, t, .16, .05, o, 420, 14, 27); b.woof(t + .15, 400 * p, .2, .1, o, .95); }],
-  [.47, (b, t, o, p) => { b.woof(t, 520 * p, .11, .1, o, 1.15); b.woof(t + .17, 540 * p, .11, .1, o, 1.15); b.woof(t + .36, 450 * p, .16, .1, o, 1.05); }],
-  [.49, (b, t, o, p) => b.woof(t, 330 * p, .23, .1, o, .85)],
-];
-let lastBark = -1;
-const say = (b, t, o, [trim, make]) => { const g = b.c.createGain(); g.gain.value = trim; g.connect(o); make(b, t, g, .94 + Math.random() * .12); };
+const BARKS = Object.keys(DOG_BARKS); let lastBark = -1;
 
 /* Every effect: how much it matters, how long it lasts, a trim measured so that all of one rank sound equally loud, then what it plays. */
 export const FX = {
@@ -137,7 +114,7 @@ export const FX = {
   spook: [2, .34, 1.41, (b, t, o) => { for (let i = 0; i < 3; i++) { b.glide(560 - i * 90, 340 - i * 50, t + i * .09, .09, .1, o); b.hiss(900, t + i * .09, .07, .05, o); } }],
   miss: [2, .5, 0.82, (b, t, o) => { b.note(3, t, .1, o); b.note(1, t + .2, .1, o); }],
   arrive: [2, .4, 1.29, (b, t, o) => { for (let i = 0; i < 3; i++) b.glide(300 + i * 110, 520 + i * 160, t + i * .1, .1, .1, o); }],
-  bark: [2, .6, 1, (b, t, o, which) => { if (which === undefined) do which = Math.floor(Math.random() * BARKS.length); while (which === lastBark); lastBark = which; say(b, t, o, BARKS[which]); }],
+  bark: [2, .6, 1, (b, t, o, which) => { if (which === undefined) do which = Math.floor(Math.random() * BARKS.length); while (which === lastBark); lastBark = which; b.take(BARKS[which], t, .026, o, .08); }],
   wake: [2, .9, 1, (b, t, o) => b.take('nap', t, .023, o)],
   fling: [2, .34, 1.43, (b, t, o) => { b.glide(280, 560, t, .28, .1, o); b.rustle(t, .03, o, 3); }],
   bite: [3, .45, 0.86, (b, t, o) => { drip(b, t, o, 1.1, .06); b.note(5, t + .04, .1, o); b.note(7, t + .16, .1, o); }],
@@ -148,25 +125,34 @@ export const FX = {
 
 export const sound = {
   on: store.get('localStorage', 'pib-sound', true), ctx: null, band: null, scene: 'home', day: { seed: 1, time: 'day', weather: 'clear' },
+  /** Called by every page. The first one sets the sound up, and later ones only change the tune. */
   setup(scene, day) {
-    this.scene = scene; this.day = day;
+    const first = !this.setUp, was = this.scene; this.setUp = true; this.keep(); this.scene = scene; this.day = day;
+    if (!first) { if (this.ctx) this.tune(scene !== was); return; }
     document.addEventListener('click', e => { if (e.target.closest('button')) this.fx('tap'); });
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, () => this.start(), { capture: true });
     document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.on && this.ctx.resume(); });
     if (store.get('sessionStorage', 'pib-bars', null)) this.start();
     addEventListener('pageshow', e => { if (e.persisted && this.band) { this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .3); } });
-    addEventListener('pagehide', () => { if (this.ctx) store.set('sessionStorage', 'pib-bars', { ...store.get('sessionStorage', 'pib-bars', {}), [this.scene]: this.at }); });
+    addEventListener('pagehide', () => this.keep());
   },
+  /** Remembers how far this page's tune has got. */
+  keep() { if (this.ctx) store.set('sessionStorage', 'pib-bars', { ...store.get('sessionStorage', 'pib-bars', {}), [this.scene]: this.at }); },
   start() {
     if (!this.on) return;
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume(); return; }
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     const c = this.ctx = new Ctx(), band = this.band = new Band(c);
-    band.master.gain.value = 0; band.master.gain.setTargetAtTime(1.45, c.currentTime, .5);
-    this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
-    setInterval(() => this.play(), 120); this.play();
-    if (this.scene === 'hill') ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
-    const night = this.day.time === 'night'; const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(night ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
+    // A phone's small speaker loses the bass of the tune but none of the effects, so they need to be softer there.
+    if (matchMedia('(pointer: coarse)').matches) band.fx.gain.value *= .45;
+    band.master.gain.value = 0; this.tune(true); setInterval(() => this.play(), 120); this.play();
+    const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(this.day.time === 'night' ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
+  },
+  /** Fades the sound in, with this page's tune if it is not the one already playing. */
+  tune(fresh) {
+    const c = this.ctx, band = this.band; band.master.gain.cancelScheduledValues(c.currentTime); band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, c.currentTime, .5); if (!fresh) return;
+    band.newTune(); this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
+    if (this.scene === 'hill' && !band.takes.grass) ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(BARKS, Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
   toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); if (!this.ctx) return this.start(); if (this.on) this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },

@@ -59,11 +59,11 @@ function next(w) {
 }
 
 const scene = {
-  trees: 22,
+  trees: 22, near: .74,
   treeAt: (x, y, w) => y < 70 || w.landAt(x, y - 80) > .1,
-  shape(w, r) { boat.x = w.W / 2; boat.y = w.H * (w.tall ? .58 : .62); w.isles = Array.from({ length: w.tall ? 0 : r.int(0, 1) }, () => ({ x: r() < .5 ? r.range(.22, .32) : r.range(.68, .78), y: r.range(.3, .5), r: r.range(60, 95) })); },
+  shape(w, r) { boat.x = w.W / 2; boat.y = w.floor * (w.tall ? .6 : .62); w.isles = Array.from({ length: w.tall ? 0 : r.int(0, 1) }, () => ({ x: r() < .5 ? r.range(.22, .32) : r.range(.68, .78), y: r.range(.3, .5), r: r.range(60, 95) })); },
   land(x, y, w, n) {
-    const e = Math.min(x, w.W - x, (y + 10) * 1.1, (w.H - y + 20) * 1.1) / Math.min(w.W, w.H);
+    const e = Math.min(x, w.W - x, (y + 10) * 1.1, (w.floor - y + 20) * 1.1) / Math.min(w.W, w.H);
     let h = .46 - e * 3.3 + (n(x / 210, y / 210) - .5) * .8;
     for (const i of w.isles) h = Math.max(h, .5 - Math.hypot(x - i.x * w.W, y - i.y * w.H) / i.r * .6);
     return Math.min(h, -.7 + Math.hypot((x - boat.x) * .8, y - boat.y) / 250);
