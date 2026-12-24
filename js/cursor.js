@@ -10,7 +10,7 @@ const picture = id => { const i = document.createElement('img'); const [x, y] = 
 /** A button showing the cursor in use, which opens the others to choose from. */
 export function buildCursorPicker(box) {
   const wrap = document.createElement('div'), open = document.createElement('button'), list = document.createElement('div');
-  wrap.id = 'pick'; open.type = 'button'; open.title = 'Change cursor'; open.setAttribute('aria-label', 'Change cursor'); open.setAttribute('aria-expanded', false); open.append(picture(chosen));
+  wrap.id = 'pick'; open.type = 'button'; open.className = 'round'; open.title = 'Change cursor'; open.setAttribute('aria-label', 'Change cursor'); open.setAttribute('aria-expanded', false); open.append(picture(chosen));
   list.hidden = true; list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Cursor');
   const show = on => { list.hidden = !on; open.setAttribute('aria-expanded', on); };
   for (const [id, name] of CURSORS) {

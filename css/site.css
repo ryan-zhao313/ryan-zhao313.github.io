@@ -53,8 +53,10 @@ a, button { cursor: inherit; }
 #places a[aria-current] { color: var(--paper); }
 #controls { display: flex; gap: 10px; }
 #controls button { font: 650 1rem/1 Rethink, sans-serif; color: var(--ink); border: 0; padding: 0 17px; min-width: 7.1em; min-height: 48px; white-space: nowrap; }
+#controls .round { min-width: 0; width: 48px; padding: 0; display: grid; place-items: center; }
+.round svg { display: block; pointer-events: none; }
 #pick { position: relative; }
-#controls #pick > button { min-width: 0; width: 48px; height: 100%; padding: 0; display: grid; place-items: center; }
+#pick > button { height: 100%; }
 #pick img { width: 34px; height: 34px; display: block; pointer-events: none; }
 #pick div { position: absolute; top: calc(100% + 12px); right: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; padding: 12px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); }
 #pick div[hidden] { display: none; }

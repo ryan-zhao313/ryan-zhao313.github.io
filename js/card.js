@@ -4,7 +4,7 @@ let raf = 0, last = null;
 const el = () => document.getElementById('card');
 
 /** Shows the thing you just met. Not a dialog: the water keeps moving behind it. */
-export function showCard(item, { fresh, size, seed, action, done }) {
+export function showCard(item, { fresh, size, action, done }) {
   const box = el();
   box.replaceChildren();
   const pic = document.createElement('canvas'); pic.width = 640; pic.height = 300; pic.setAttribute('aria-hidden', 'true');

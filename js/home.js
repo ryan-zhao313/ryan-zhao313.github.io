@@ -1,7 +1,7 @@
 import { stage, clamp, lerp, TAU, sound, rng, calm } from './core.js';
 import { contact, dim } from './scenery.js';
 import { SHIP_KINDS, drawShip } from './ships.js';
-import { FISH, HERD, drawFish, upright, drawBeast, drawDog, starDot } from './creatures.js';
+import { FISH, HERD, drawFish, upright, drawBeast, drawDog, pace, starDot } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
 let letters = [], isles = [], links = [], hot = -1, over = null, ships = [];
@@ -35,9 +35,9 @@ const scene = {
   start(w) {
     links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; sound.fx('hum', i * 2); }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
     const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 85)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
-    scene.layout(w); ships = r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3).map(kind => ({ kind, t: r() * 9, v: 0, face: 1, side: 1, ...berth(w) }));
+    scene.layout(w); ships = []; for (const kind of r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3)) ships.push({ kind, t: r() * 9, v: 0, face: 1, side: 1, ...berth(w) });
   },
-  resized(w) { scene.layout(w); for (const o of ships) Object.assign(o, berth(w), { to: null }); },
+  resized(w) { scene.layout(w); for (const o of ships) Object.assign(o, berth(w, o), { to: null }); },
   press(w) {
     const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.fx('note', letters.indexOf(l)); } else { w.splash(P.x, P.y, 30); sound.fx('splash'); }
   },
@@ -47,16 +47,21 @@ const scene = {
   },
   draw(w, dt) {
     const c = w.ctx, pal = w.pal, t = w.t;
-    for (const f of w.cast.roam) { f.t += dt; f.a += (Math.sin(f.t * .4 + f.seed) * .5 - (f.sp.top ? 0 : Math.sin(f.a * 2) * .35)) * dt; upright(f, dt); f.x = (f.x + Math.cos(f.a) * 26 * dt + w.W) % w.W; f.y = (f.y + Math.sin(f.a) * 26 * dt + w.H) % w.H; const L = clamp(30 + f.sp.size[1] * .6, 36, 130), land = Math.max(...[-.5, 0, .5].map(k => w.landAt(f.x + Math.cos(f.a) * L * k, f.y + Math.sin(f.a) * L * k))); if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-land * 4 - .4) * clamp((letters.reduce((m, l) => Math.min(m, Math.hypot(l.hx - f.x, l.hy - f.y) - l.r), 1e4) - 50) / 60); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, L, { roll: f.roll }); c.restore(); }
+    for (const f of w.cast.roam) { f.t += dt; f.a += (Math.sin(f.t * .4 + f.seed) * .5 - (f.sp.top ? 0 : Math.sin(f.a * 2) * .35)) * dt; upright(f, dt); f.x = wrap(f.x + Math.cos(f.a) * 26 * dt, w.W); f.y = wrap(f.y + Math.sin(f.a) * 26 * dt, w.H); const L = clamp(30 + f.sp.size[1] * .6, 36, 130), land = Math.max(...[-.5, 0, .5].map(k => w.landAt(f.x + Math.cos(f.a) * L * k, f.y + Math.sin(f.a) * L * k))); if (w.landAt(f.x, f.y) > -.1) { f.a += dt * 2; continue; } c.save(); c.globalAlpha = .5 * clamp(-land * 4 - .4) * clamp((letters.reduce((m, l) => Math.min(m, Math.hypot(l.hx - f.x, l.hy - f.y) - l.r), 1e4) - 50) / 60); c.translate(f.x, f.y); c.rotate(f.a); drawFish(c, f.sp, f.t, L, { roll: f.roll }); c.restore(); }
     for (const o of ships) sail(w, o, dt);
     const crew = [];
     isles.forEach((k, i) => {
-      const s = k.R / 170, go = hot === i ? 1 : 0; k.lift = lerp(k.lift ?? 0, go, Math.min(1, dt * 7)); k.t = (k.t ?? 0) + dt * (1 + k.lift * 1.7);
+      const s = k.R / 170, go = hot === i ? 1 : 0; k.lift = lerp(k.lift ?? 0, go, Math.min(1, dt * 7)); k.t = (k.t ?? 0) + dt;
       if (hot === i && !calm && Math.random() < dt * 5) { const a = Math.random() * TAU; w.splash(k.x + Math.cos(a) * k.R * 1.12, k.y + Math.sin(a) * k.R * 1.12, 18, .8); }
       c.save(); c.translate(k.x, k.y);
       if (i === 0) w.cast.fish.forEach((sp, j) => { const a = k.t * .35 + j * TAU / 3, r = k.R * .27; c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(a + TAU / 4); drawFish(c, sp, k.t, 62 * s, { roll: clamp(-Math.sin(a) * 14, -1, 1) }); c.restore(); });
       if (i === 1) {
-        const walk = (j, L, sp) => { const a = k.t * .12 + j * TAU / 5, x = k.x + Math.cos(a) * k.R * .47, y = k.y + Math.sin(a) * k.R * .42; crew.push({ sp, x, y, t: k.t, L, face: clamp(-Math.sin(a) * 40, -1, 1) }); };
+        /* Each one strolls, slows almost to a stop, then strolls on. */
+        const walk = (j, L, sp) => {
+          const p = k.t * .4 + j * 2.4, a = k.t * .12 + j * TAU / 5 + Math.sin(p) * .27, v = (.12 + Math.cos(p) * .108) * k.R * .45, o = (k.crew ??= [])[j] ??= { step: j, face: -Math.sign(Math.sin(a)) || 1 };
+          o.step += pace(v, L) * dt; o.face = lerp(o.face, -Math.sign(Math.sin(a)) || 1, Math.min(1, dt * 7));
+          crew.push(Object.assign(o, { sp, L, t: k.t + j, x: k.x + Math.cos(a) * k.R * .47, y: k.y + Math.sin(a) * k.R * .42, walk: clamp(v / L * 9) }));
+        };
         w.cast.herd.forEach((sp, j) => walk(j, sp.len * 1.15 * s, sp)); walk(4, 62 * s);
       }
       if (i === 2) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }
@@ -64,7 +69,7 @@ const scene = {
     });
     for (const o of [...crew, ...w.trees].sort((p, q) => p.y - q.y)) {
       if (o.kind) { w.drawTree(o); continue; }
-      c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, o.t, o.L, { walk: .4, face: o.face }); else drawDog(c, o.t * .7, o.L, .8, o.face); c.restore();
+      c.save(); c.translate(o.x, o.y); contact(c, o.L, pal.shade, .27, .13); c.translate(0, -o.L * .36); if (o.sp) drawBeast(c, o.sp, o.t, o.L, { walk: o.walk, step: o.step, face: o.face }); else drawDog(c, o.t * .4, o.L, o.walk * .7, o.face, o.step); c.restore();
     }
     for (const l of letters) {
       if (l.age < 0) continue;
@@ -76,13 +81,17 @@ const scene = {
     const c = w.ctx, k = isles[2], s = k.R / 170; [[-.32, .12], [-.12, -.22], [.12, .02], [.34, -.2], [.2, .3], [-.18, .34]].forEach(([x, y], j) => { const X = k.x + x * k.R, Y = k.y + y * k.R + Math.sin(k.t + j) * 3, g = c.createRadialGradient(X, Y, 1, X, Y, 30 * s); g.addColorStop(0, `rgba(255,232,150,${.5 + k.lift * .4})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 30 * s, 0, TAU); c.fill(); starDot(c, X, Y, (8 + (j % 3) * 1.6) * s * (1 + k.lift * .25), k.t * .3 + j, '#fff0b4'); });
   },
 };
+/* Far enough past the edge that a fish is out of sight before it comes back round. */
+const wrap = (v, size) => (v + 80 + size + 160) % (size + 160) - 80;
 /* Open water, away from the islands, their buttons and the title. */
-const open = (w, x, y) => x > 60 && x < w.W - 60 && y > 100 && y < w.H - 50 && [-48, 0, 48].every(d => w.landAt(x + d, y) < -.36) && isles.every(k => Math.abs(x - k.x) > 150 || Math.abs(y - k.y - k.R) > 55) && letters.every(l => Math.hypot(l.hx - x, l.hy - y) > l.r + 62);
-function berth(w) { let x, y, i = 0; do { x = Math.random() * w.W; y = Math.random() * w.H; } while (++i < 400 && !(open(w, x, y) && ships.every(o => Math.hypot(o.x - x, o.y - y) > 130))); return { x, y }; }
+const open = (w, x, y) => x > 60 && x < w.W - 60 && y > 100 && y < w.H - 50 && (x < w.W - 90 / w.scale - 60 || y < w.H - 80 / w.scale - 40) && [-48, 0, 48].every(d => w.landAt(x + d, y) < -.36) && isles.every(k => Math.abs(x - k.x) > 150 || Math.abs(y - k.y - k.R) > 55) && letters.every(l => Math.hypot(l.hx - x, l.hy - y) > l.r + 62);
+/** Clear of every other ship, and of where each one is heading. */
+const alone = (o, x, y) => ships.every(q => q === o || [q, q.to ?? q].every(p => Math.hypot(p.x - x, p.y - y) > 120));
+function berth(w, o) { let x, y, i = 0; do { x = Math.random() * w.W; y = Math.random() * w.H; } while (++i < 3000 && !(open(w, x, y) && alone(o, x, y))); return { x, y }; }
 /** Drifts in a straight line to one clear spot after another, resting in between. */
 function sail(w, o, dt) {
   const c = w.ctx; o.t += dt; o.rest = (o.rest ?? Math.random() * 3) - dt;
-  if (!o.to && o.rest < 0 && !calm) { const x = Math.random() * w.W, y = o.y + (Math.random() - .5) * 260, n = 12; if (Math.abs(x - o.x) > 90 && Array.from({ length: n }, (_, i) => (i + 1) / n).every(k => open(w, lerp(o.x, x, k), lerp(o.y, y, k)))) o.to = { x, y }; }
+  if (!o.to && o.rest < 0 && !calm) { const x = Math.random() * w.W, y = o.y + (Math.random() - .5) * 260, n = 12; if (Math.abs(x - o.x) > 90 && Array.from({ length: n }, (_, i) => (i + 1) / n).every(k => open(w, lerp(o.x, x, k), lerp(o.y, y, k)) && alone(o, lerp(o.x, x, k), lerp(o.y, y, k)))) o.to = { x, y }; }
   const dx = o.to ? o.to.x - o.x : 0, dy = o.to ? o.to.y - o.y : 0, d = Math.hypot(dx, dy); o.v = lerp(o.v, o.to ? Math.min(24, d * .8 + 2) : 0, Math.min(1, dt));
   if (o.to) { o.x += dx / d * o.v * dt; o.y += dy / d * o.v * dt; o.side = Math.sign(dx) || 1; if (d < 4) { o.to = null; o.rest = 2 + Math.random() * 5; } if (Math.random() < dt * o.v * .05) w.splash(o.x - o.side * 30, o.y + 14, 10); }
   o.face = lerp(o.face, o.side, Math.min(1, dt * 4)); const L = w.tall ? 62 : 78;

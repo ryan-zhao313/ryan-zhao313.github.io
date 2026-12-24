@@ -1,8 +1,8 @@
 import { stage, Tap, clamp, lerp, angleTo, TAU, sound, book, rng, smooth, calm } from './core.js';
-import { HERD, drawBeast, drawDog } from './creatures.js';
+import { HERD, drawBeast, drawDog, pace } from './creatures.js';
 import { contact, dim, drawTuft } from './scenery.js';
 
-const dog = { x: 0, y: 0, v: 0, t: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 134, gate: 0, half: .5 };
+const dog = { x: 0, y: 0, v: 0, t: 0, step: 0, side: 1, face: 1 }, pen = { x: 0, y: 0, r: 134, gate: 0, half: .5 };
 let herd = [], home = 0, stones = [], flowers = [], tufts = [], barks = [], dusk = 0, total = 8;
 
 const buildWall = w => { const r = rng(w.day.seed * 5), n = Math.round(pen.r * .22); stones = Array.from({ length: n + 1 }, (_, i) => { const a = pen.gate + pen.half + (TAU - pen.half * 2) * i / n; return { x: Math.cos(a) * pen.r, y: Math.sin(a) * pen.r, r: r.range(15, 18.5), k: r.int(0, 1) }; }); return r; };
@@ -26,7 +26,7 @@ const scene = {
     const put = [{ x: w.W / 2, y: w.H / 2 }];
     herd = rng(w.day.seed * 71).shuffle(HERD).slice(0, total).map(sp => {
       let p; for (let i = 0; i < 300; i++) { p = { x: w.r.range(.1, .9) * w.W, y: w.r.range(.15, .85) * w.H }; if (w.landAt(p.x, p.y) > .16 && Math.hypot(p.x - pen.x, p.y - pen.y) > pen.r + 90 && put.every(o => Math.hypot(o.x - p.x, o.y - p.y) > 120)) break; } put.push(p);
-      return { sp, ...p, vx: 0, vy: 0, t: w.r.range(0, 9), asleep: !!sp.sleepy, home: false, graze: w.r.range(0, 4), panic: 0, way: w.r.range(0, TAU), side: w.r() < .5 ? 1 : -1, face: 1, cheer: 0 };
+      return { sp, ...p, vx: 0, vy: 0, step: 0, t: w.r.range(0, 9), asleep: !!sp.sleepy, home: false, graze: w.r.range(0, 4), panic: 0, way: w.r.range(0, TAU), side: w.r() < .5 ? 1 : -1, face: 1, cheer: 0 };
     });
     dog.x = w.W / 2; dog.y = w.H / 2;
     const r = buildWall(w);
@@ -45,7 +45,7 @@ const scene = {
   },
   update(w, dt) {
     const P = w.pointer, tx = P.seen ? P.x : dog.x, ty = P.seen ? P.y : dog.y, dx = tx - dog.x, dy = ty - dog.y, far = Math.hypot(dx, dy), want = far < 10 ? 0 : Math.min(330, far * 3.4);
-    dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { if (Math.abs(dx) > 12) dog.side = Math.sign(dx); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } dog.face = lerp(dog.face, dog.side, Math.min(1, dt * 14)); dog.t += dt * (.3 + dog.v / 260);
+    dog.v = lerp(dog.v, want, Math.min(1, dt * 6)); if (far > 4) { if (Math.abs(dx) > 12) dog.side = Math.sign(dx); dog.x += dx / far * Math.min(far, dog.v * dt); dog.y += dy / far * Math.min(far, dog.v * dt); } dog.face = lerp(dog.face, dog.side, Math.min(1, dt * 14)); dog.t += dt * (.3 + dog.v / 260); dog.step += pace(dog.v, 84, 15) * dt;
     const wall = Math.hypot(dog.x - pen.x, dog.y - pen.y), side = Math.atan2(dog.y - pen.y, dog.x - pen.x); const up = dog.z; dog.z = Math.abs(angleTo(side, pen.gate)) < pen.half ? 0 : 46 * smooth(52, 8, Math.abs(wall - pen.r)); if (!up && dog.z) sound.fx('hop');
     for (const o of herd) { const x = dog.x - o.x, y = dog.y - o.y, d = Math.hypot(x, y) || 1, gap = 34 + o.sp.len * .6; if (d < gap && !dog.z) { dog.x += x / d * (gap - d) * Math.min(1, dt * 12); dog.y += y / d * (gap - d) * Math.min(1, dt * 12); } }
     if (dog.v > 60 && !dog.z && (dog.pace = (dog.pace ?? 0) + dt * dog.v) > 85) { dog.pace = 0; sound.fx(w.landAt(dog.x, dog.y) > 0 ? 'step' : 'paddle'); }
@@ -65,7 +65,7 @@ const scene = {
       }
       if (!o.home) for (const q of herd) if (q !== o) { const sx = o.x - q.x, sy = o.y - q.y, sd = Math.hypot(sx, sy) || 1, gap = (o.sp.len + q.sp.len) * .62; if (sd < gap) { const push = (gap - sd) * (q.home || o.asleep ? 0 : q.asleep ? 1 : .5) * Math.min(1, dt * 14); o.x += sx / sd * push; o.y += sy / sd * push; } }
       const drag = Math.exp(-dt * 2.7); o.vx = (o.vx + ax * dt) * drag; o.vy = (o.vy + ay * dt) * drag; const v = Math.hypot(o.vx, o.vy), top = o.home ? 45 : 175 * o.sp.speed; if (v > top) { o.vx *= top / v; o.vy *= top / v; }
-      o.x += o.vx * dt; o.y += o.vy * dt;
+      o.x += o.vx * dt; o.y += o.vy * dt; o.step += pace(Math.min(v, top), o.sp.len * 1.45) * dt;
       const nx = o.x - pen.x, ny = o.y - pen.y, nd = Math.hypot(nx, ny) || 1, gap = Math.abs(angleTo(Math.atan2(ny, nx), pen.gate)) < pen.half - .06, thick = 26;
       if (o.home) { if (nd > pen.r - thick) { o.x = pen.x + nx / nd * (pen.r - thick); o.y = pen.y + ny / nd * (pen.r - thick); } }
       else if (!gap && cd >= pen.r + thick && nd < pen.r + clearOf(o, nx / nd, ny / nd)) { const k = Math.min(pen.r + clearOf(o, nx / nd, ny / nd) - nd, 200 * dt); o.x += nx / nd * k; o.y += ny / nd * k; }
@@ -87,7 +87,7 @@ const scene = {
       if (o.stone) { const s = o.stone; for (const [z, k, col] of [[-3, 1.1, pal.shade], [3, 1, dim(rock[s.k], .3)], [14, 1, dim(rock[s.k], .3)], [17, .96, rock[s.k]]]) { c.fillStyle = col; c.beginPath(); c.ellipse(o.x, o.y - z, s.r * k, s.r * .74 * k, 0, 0, TAU); c.fill(); } continue; }
       if (o.kind) { w.drawTree(o); continue; }
       const L = o === dog ? 84 : o.sp.len * 1.45, v = o === dog ? dog.v : Math.hypot(o.vx, o.vy); c.save(); c.translate(o.x, o.y); contact(c, L, pal.shade, .27, .13); c.translate(0, -L * .36 - (o.z ?? 0));
-      if (o === dog) drawDog(c, dog.t, L, clamp(v / 160), dog.face); else drawBeast(c, o.sp, o.t, L, { walk: clamp(v / 60), face: o.face, asleep: o.asleep, happy: o.home && all || o.cheer > 0 }); c.restore();
+      if (o === dog) drawDog(c, dog.t, L, clamp(v / 160), dog.face, dog.step); else drawBeast(c, o.sp, o.t, L, { walk: clamp((v - 3) / 25), step: o.step, face: o.face, asleep: o.asleep, happy: o.home && all || o.cheer > 0 }); c.restore();
       if (o.asleep) { c.fillStyle = '#fff'; c.font = '800 24px Rethink, sans-serif'; for (let i = 0; i < 3; i++) { const k = (o.t * .35 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillText('z', o.x + 28 + k * 34, o.y - 50 - k * 60); } c.globalAlpha = 1; }
     }
     for (const b of barks) { c.globalAlpha = 1 - b.t; c.strokeStyle = '#fff'; c.lineWidth = 4 * (1 - b.t) + 1; c.beginPath(); c.arc(b.x, b.y, 26 + b.t * 230, 0, TAU); c.stroke(); } c.globalAlpha = 1;

@@ -15,5 +15,5 @@ export const SHIP_KINDS = SHIPS.length;
 /** `face` runs from -1 (left) to 1 (right). */
 export function drawShip(c, kind, t, L, face) {
   c.save(); c.rotate(Math.sin(t * 1.3) * .035);
-  puffy(c, L, p => { p.scale(L * (Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face), L); SHIPS[kind](p); }); c.restore();
+  puffy(c, L, p => { p.scale(L * (Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face), L); SHIPS[kind](p); }, { box: [-.6, -.58, .6, .3] }); c.restore();
 }

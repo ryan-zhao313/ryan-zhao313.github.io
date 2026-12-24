@@ -210,15 +210,22 @@ export function stage(name, scene) {
     hint(text) { const el = document.getElementById('hint'); if (!el || el.textContent === text) return; el.textContent = text; if (!calm) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); },
   };
 
+  /* Fewer pixels when a computer can't keep up. Remembered, so the next page starts out smooth. */
+  let sharp = store.get('sessionStorage', 'pib-sharp', 1), frames = -30, spent = 0, stale = 1;
+  function sharpen() {
+    const cw = innerWidth, ch = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (cw * ch))) * sharp, gd = Math.min(dpr, Math.sqrt(1.9e6 / (cw * ch)) * sharp);
+    front.width = Math.round(cw * dpr); front.height = Math.round(ch * dpr); back.width = Math.round(cw * gd); back.height = Math.round(ch * gd); world.px = dpr * world.scale; stale = 1;
+  }
+  function keepUp(ms) {
+    if (ms > 400) { frames = -30; spent = 0; return; }
+    if (++frames <= 0) return; spent += ms; if (frames < 40) return; const slow = spent / frames > 24; frames = spent = 0;
+    if (slow && sharp > .5) { sharp = sharp > .75 ? .7 : .5; store.set('sessionStorage', 'pib-sharp', sharp); sharpen(); }
+  }
   function resize() {
     const cw = innerWidth, ch = innerHeight, oldW = world.W, oldH = world.H;
     const s = Math.max(.6, Math.sqrt(cw * ch / (1440 * 900)));
     world.scale = s; world.W = cw / s; world.H = ch / s; world.tall = ch > cw * 1.05;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    front.width = cw * dpr; front.height = ch * dpr;
-    const gd = Math.min(dpr, Math.sqrt(1.9e6 / (cw * ch)));
-    back.width = Math.round(cw * gd); back.height = Math.round(ch * gd);
-    world.px = dpr * s;
+    sharpen();
     const w = 240, h = Math.max(60, Math.round(w * world.H / world.W)), d = new Float32Array(w * h);
     const noise = makeNoise(day.seed + name.length * 13);
     scene.shape?.(world, rng(day.seed * 17 + name.length));
@@ -313,7 +320,9 @@ export function stage(name, scene) {
   function tick(now) {
     if (stopped) return;
     requestAnimationFrame(tick);
-    const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+    /* Half speed while another app has the focus. */
+    const away = !document.hasFocus(); if (away && now - last < 30) return;
+    if (away) frames = -30; else keepUp(now - last); const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
     advance(dt);
   }
   function advance(dt) {
@@ -347,7 +356,7 @@ export function stage(name, scene) {
       ctx.lineWidth = 5; ctx.strokeStyle = '#10333f'; ctx.beginPath(); ctx.arc(P.x, P.y, P.down ? 13 : 18, 0, TAU); ctx.stroke();
       ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
-    ground.draw(calm ? 0 : world.t);
+    if ((stale += dt) > .03) { stale = 0; ground.draw(calm ? 0 : world.t); }
     P.vx = P.vy = 0;
   }
 
@@ -381,9 +390,11 @@ export function buildNav(name) {
   here(name); addEventListener('pageshow', e => { if (e.persisted) here(name); });
 }
 
+const SPEAKER = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3.500 9.500h3.300L11.500 5.500v13L6.800 14.500H3.500z"/>';
+const WAVES = '<path d="M15.200 9.200a4 4 0 0 1 0 5.600M18 6.400a8 8 0 0 1 0 11.200"/></svg>', CROSS = '<path d="M15.700 9.500l5 5M20.700 9.500l-5 5"/></svg>';
 export function soundButton() {
-  const s = document.createElement('button'); s.type = 'button';
-  const label = () => { s.textContent = sound.on ? 'Sound on' : 'Sound off'; s.setAttribute('aria-pressed', sound.on); };
+  const s = document.createElement('button'); s.type = 'button'; s.className = 'round'; s.setAttribute('aria-label', 'Sound');
+  const label = () => { s.innerHTML = SPEAKER + (sound.on ? WAVES : CROSS); s.title = sound.on ? 'Turn sound off' : 'Turn sound on'; s.setAttribute('aria-pressed', sound.on); };
   s.addEventListener('click', e => { sound.toggle(); label(); if (e.detail) s.blur(); }); label(); return s;
 }
 function buildControls(name, day, scene) {
