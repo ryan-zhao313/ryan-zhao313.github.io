@@ -6,11 +6,11 @@
 @keyframes curtain { from { opacity: 0; } }
 
 :root {
-  --paper: #f1fbf8; --ink: #0d3742; --soft: #3b626b; --water: #74dcf7; --edge: #b9d9ea; --hover: #dff3fb; --press-edge: #c8402f; --press: #ff6b57; --press-ink: #3a0d06; --line: #0d374226; --ghost: #0d374233;
+  --paper: #f1fbf8; --ink: #0d3742; --soft: #34585f; --water: #74dcf7; --edge: #b9d9ea; --hover: #dff3fb; --press-edge: #c8402f; --press: #ff6b57; --press-ink: #3a0d06; --line: #0d374226; --ghost: #0d374233;
   color-scheme: light; font-family: Rethink, sans-serif; accent-color: var(--press);
 }
-[data-time=dawn] { --paper: #fff4f0; --ink: #35394f; --soft: #5d6078; --water: #b5d8fb; --edge: #e2c9cf; --hover: #ffe3dc; --line: #35394f26; --ghost: #35394f33; }
-[data-time=evening] { --paper: #fff3df; --ink: #472a3a; --soft: #734f5b; --water: #f7b3b3; --edge: #e8c49f; --hover: #ffe2bb; --line: #472a3a26; --ghost: #472a3a33; }
+[data-time=dawn] { --paper: #fff4f0; --ink: #35394f; --soft: #555870; --water: #b5d8fb; --edge: #e2c9cf; --hover: #ffe3dc; --line: #35394f26; --ghost: #35394f33; }
+[data-time=evening] { --paper: #fff3df; --ink: #472a3a; --soft: #6a4652; --water: #f7b3b3; --edge: #e8c49f; --hover: #ffe2bb; --line: #472a3a26; --ghost: #472a3a33; }
 [data-time=night] { --paper: #14294a; --ink: #e9f1ff; --soft: #b2c4e2; --water: #18246f; --edge: #0a1638; --hover: #24406f; --line: #e9f1ff2e; --ghost: #e9f1ff2e; color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
@@ -65,7 +65,6 @@ a, button { cursor: inherit; }
 .pick canvas, .pick span { display: block; pointer-events: none; }
 .pick img { width: 34px; height: 34px; display: block; pointer-events: none; }
 .pick div { position: absolute; top: calc(100% + 12px); right: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; padding: 12px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 var(--edge); }
-.pick div[hidden] { display: none; }
 #controls .pick div button { min-width: 0; min-height: 0; height: 64px; padding: 0; display: grid; place-items: center; background: none; box-shadow: none; border-radius: 14px; }
 #controls .pick div button:hover { background: var(--hover); }
 #controls .pick div button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
