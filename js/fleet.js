@@ -3,13 +3,13 @@ import { store } from './math.js';
 import { buzz, ticks, coarse } from './haptics.js';
 import { MAPS, DOZEN } from './fleet-maps.js';
 import { Battle, launch, roused, CELL, SHOT, MAX_PEBBLES, MAX_URCHINS, BLAST } from './fleet-sim.js';
-import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini } from './fleet-art.js';
+import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini, REEF } from './fleet-art.js';
 import { LESSONS, drawLesson } from './fleet-help.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 let world, battle, level = 0, mode = 'pick', wait = 0, spare = 0, view = { x: 0, y: 0, s: 1 }, bits = [], wakes = [], shake = 0, shown = '';
-const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, at: 0 }; let drop = false, click = false, clock = 0;
+const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, at: 0 }; let drop = false, click = false, clock = 0, grass;
 const live = () => mode === 'play' || mode === 'ready';
 const letGo = () => { drop = click = mouse.down = false; held.clear(); };
 /* The number pad's Enter counts as Enter. */
@@ -50,7 +50,8 @@ const row = (n, of, ch) => `<b aria-hidden="true">${ch.repeat(n)}<i>${ch.repeat(
 function button(text, go, main) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.addEventListener('click', go); return ticks(b); }
 
 /* The music picks up through each dozen. The last pond starts quietly, and turns once the boss is half beaten. */
-const tuneFor = i => i % DOZEN < 4 || i % DOZEN === DOZEN - 1 ? 'fleet' : i % DOZEN < 8 ? 'chase' : 'sprint';
+/* The second dozen has two tunes of its own: a brooding one, and a fast one for the later ponds. */
+const tuneFor = i => i >= DOZEN ? (i % DOZEN < 6 || i % DOZEN === DOZEN - 1 ? 'undertow' : 'riptide') : i % DOZEN < 4 || i % DOZEN === DOZEN - 1 ? 'fleet' : i % DOZEN < 8 ? 'chase' : 'sprint';
 function portrait(kind) {
   const pic = document.createElement('canvas'), c = pic.getContext('2d'); pic.width = 200; pic.height = 140; pic.setAttribute('aria-hidden', 'true');
   c.translate(100, 88); drawFigure(c, kind, 140, 1, -.12); return pic;
@@ -69,7 +70,7 @@ function howTo() {
   const list = document.createElement('ul'); list.className = 'lessons';
   for (const lesson of LESSONS) {
     const li = document.createElement('li'), pic = document.createElement('canvas'), c = pic.getContext('2d'), h = document.createElement('h3'), p = document.createElement('p');
-    pic.width = 640; pic.height = 400; pic.setAttribute('aria-hidden', 'true'); c.scale(2, 2); drawLesson(c, lesson, mine(), world.pal);
+    pic.width = 640; pic.height = 400; pic.setAttribute('aria-hidden', 'true'); c.scale(2, 2); drawLesson(c, lesson, mine(), grass);
     h.textContent = lesson.name; p.textContent = lesson.text;
     if (lesson.sign) { const s = document.createElement('b'); s.textContent = lesson.sign; s.setAttribute('aria-hidden', 'true'); h.prepend(s, ' '); }
     li.append(pic, h, p); list.append(li);
@@ -92,10 +93,11 @@ function boats() {
 function wayBack(picking) { $('site').hidden = !picking; $('site').nextElementSibling.hidden = picking; }
 function ponds() {
   if (mode === 'ending' && battle.over === 'won') finish(); // left before the card came up, but it still counts
-  sound.change('fleet'); mode = 'pick'; battle = null; bits = []; $('card').hidden = true; world.hint(''); tally(); wayBack(true); showStage(Math.floor(level / DOZEN));
+  mode = 'pick'; battle = null; bits = []; $('card').hidden = true; world.hint(''); tally(); wayBack(true); showStage(Math.floor(level / DOZEN));
   $('ponds').querySelectorAll('li button')[level % DOZEN].focus({ preventScroll: level % DOZEN < 4 });
 }
 function showStage(n) {
+  sound.change(n ? 'undertow' : 'fleet'); dress(n > 0);
   const box = $('ponds'), h = document.createElement('h2'), menu = document.createElement('div'), tabs = document.createElement('div'), list = document.createElement('ol'), got = wins();
   h.id = 'pick-pond'; h.textContent = 'Paper Fleet'; menu.className = 'menu'; menu.append(tabs, button('How to play', howTo), button('Boats', boats)); menu.lastChild.prepend(portrait(mine()));
   tabs.className = 'stages'; tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Stage');
@@ -110,8 +112,10 @@ function showStage(n) {
   });
   box.replaceChildren(h, menu, list); box.hidden = false; box.scrollTop = 0;
 }
+/** Gives the whole page one stage's land. */
+function dress(reef) { world.tint(reef ? { ...grass, ...REEF } : grass); }
 function begin(i) {
-  sound.change(tuneFor(i)); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
+  sound.change(tuneFor(i)); dress(MAPS[i].reef); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
   mode = 'ready'; wait = 1.8; spare = 0; wakes = []; bits = []; letGo();
   $('ponds').hidden = $('card').hidden = true; world.hint(MAPS[i].tip); frame(); tally(); wayBack(false); noise({ type: 'ready' }); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
 }
@@ -185,7 +189,7 @@ const SHOWS = {
   blast: e => { ring(e, BLAST); ring(e, BLAST * .6, '#fff'); spray(e, 24, '#fff', 210, 6); spray(e, 8, '#ffc93c', 150, 5); shake = Math.max(shake, .25); },
 };
 function react(e) {
-  noise(e); SHOWS[e.type]?.(e); if (e.type === 'hit' && battle.foes.some(roused)) sound.change('chase');
+  noise(e); SHOWS[e.type]?.(e); if (e.type === 'hit' && battle.foes.some(roused)) sound.change(MAPS[level].reef ? 'riptide' : 'chase');
 }
 
 /** The line a heron's dart is about to take, bounces and all. */
@@ -217,7 +221,7 @@ const scene = {
   land(x, y) { const d = Math.max(view.x - x, x - view.x - view.w, view.y - 13 - y, y - view.y - view.h); return d > 0 ? Math.min(.9, d / 90) : Math.max(-.3, d / 70); },
   start(w) {
     if (coarse || !store.get('sessionStorage', 'pib-aboard', false)) { location.replace('./'); return; }
-    world = w; const on = (el, type, fn, o) => el.addEventListener(type, fn, { signal: signal(), ...o });
+    world = w; grass = w.pal; const on = (el, type, fn, o) => el.addEventListener(type, fn, { signal: signal(), ...o });
     // A new day would throw the battle away.
     document.querySelector('#controls > button:not(.round)').remove();
     const all = button('All ponds', ponds); all.className = 'name'; $('site').after(all);

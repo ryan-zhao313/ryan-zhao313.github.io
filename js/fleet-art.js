@@ -76,12 +76,12 @@ const ANIMALS = {
   hermit: {
     back(c) { blob(c, '#c98a5a', -.14, -.1, .29, .25); blob(c, '#e6b184', -.17, -.13, .21, .18); blob(c, '#c98a5a', -.19, -.14, .13, .11); blob(c, '#f3d2b0', -.2, -.15, .065, .055); },
     front(c) { for (const x of [-.18, 0, .16]) line(c, '#d9483a', .05, [x, .08], [x + .05, .19]); blob(c, '#ff6b57', .06, .06, .22, .11); },
-    aim(c, a, k, open) { turned(c, MIDDLE, a, () => { const b = .37 - k * .07; line(c, '#d9483a', .07, [.05, 0], [b + (.16 - b) * open, .2 * open]); for (const y of [-.07, .07]) { line(c, '#ff6b57', .04, [.08, y * .6], [.2, y * 1.5]); blob(c, '#fff', .21, y * 1.5, .055); blob(c, '#2a2430', .23, y * 1.5, .03); } c.translate(b + (.02 - b) * open, .3 * open); c.rotate(TAU / 4 * open); c.translate(-b, 0); blob(c, '#2f4aa8', b - .02, 0, .1, .33); blob(c, '#4d6fd6', b + .02, 0, .095, .31); blob(c, '#a9c0ff', b + .035, 0, .068, .24); blob(c, '#4d6fd6', b + .045, 0, .05, .18); blob(c, '#ffc93c', b + .055, 0, .032, .075); }); },
+    aim(c, a, k, open) { turned(c, MIDDLE, a, () => { const b = .37 - k * .07; line(c, '#d9483a', .07, [.05, 0], [b + (.16 - b) * open, .2 * open]); for (const y of [-.07, .07]) { line(c, '#ff6b57', .04, [.08, y * .6], [.2, y * 1.5]); blob(c, '#fff', .21, y * 1.5, .055); blob(c, '#2a2430', .23, y * 1.5, .03); } c.translate(b + (.02 - b) * open, .3 * open); c.rotate(TAU / 4 * open); c.translate(-b, 0); blob(c, '#0b6b6e', b - .02, 0, .1, .33); blob(c, '#19b5a8', b + .02, 0, .095, .31); blob(c, '#d6fff5', b + .035, 0, .068, .24); blob(c, '#19b5a8', b + .045, 0, .05, .18); blob(c, '#ffc93c', b + .055, 0, .032, .075); }); },
   },
   // All neck and beak, up on thin legs.
   heron: {
-    back(c) { line(c, '#e0a52a', .035, [-.08, .05], [-.1, .2]); line(c, '#e0a52a', .035, [.06, .05], [.06, .2]); poly(c, '#4a5f94', [-.2, -.12], [-.54, .02], [-.2, .06]); },
-    front(c) { blob(c, '#7f97cc', -.06, -.06, .27, .145, .12); blob(c, '#5d76b3', -.14, -.07, .2, .09, .2); line(c, '#4a5f94', .03, [-.26, -.02], [-.08, .01]); },
+    back(c) { line(c, '#e0a52a', .035, [-.08, .05], [-.1, .2]); line(c, '#e0a52a', .035, [.06, .05], [.06, .2]); poly(c, '#8fa4d6', [-.2, -.12], [-.54, .02], [-.2, .06]); },
+    front(c) { blob(c, '#dbe6fb', -.06, -.06, .27, .145, .12); blob(c, '#a9bbe4', -.14, -.07, .2, .09, .2); line(c, '#8fa4d6', .03, [-.26, -.02], [-.08, .01]); },
     aim(c, a, k) { const h = reach(a, .24, k); curve(c, '#dfe8ff', .085, .1, -.05, .1 + Math.cos(a) * .06, -.26 + Math.sin(a) * .12, ...h); turned(c, h, a, () => { const open = .012 + k * .04; poly(c, '#ffb02e', [.05, -.05 - open], [.36, -open * .6], [.05, 0]); poly(c, '#e8901a', [.05, .05 + open], [.34, open * .6], [.05, 0]); blob(c, '#dfe8ff', 0, 0, .1, .085); poly(c, '#2f3a63', [.04, -.07], [-.24, -.1], [-.05, -.01]); eye(c, .04, -.02, .028); }); },
   },
   // Two big teeth, and an acorn held up ready.
@@ -181,8 +181,8 @@ export function drawBoat(c, o, t, pal, dt) {
   if (o.k?.hp > 1) for (const [col, w] of [['rgba(13,55,66,.35)', 54], ['#ff6b57', 54 * o.hp / o.k.hp]]) { c.fillStyle = col; c.beginPath(); c.roundRect(o.x - 27, o.y - 60, w, 8, 4); c.fill(); }
 }
 
-/* The second dozen's islands are reef instead of grass. */
-const REEF = { soil: '#c66f7e', sand: '#ffe6da', a: '#f9b4b4' };
+/* The second dozen's land is reef instead of grass. */
+export const REEF = { soil: '#c66f7e', sand: '#ffe6da', a: '#f9b4b4', b: '#f5a8ab' };
 /** What grows on one square of reef, whose middle is at x, y. `w` is its sway. */
 function drawReef(c, x, y, n, w) {
   if (n < 3) {
