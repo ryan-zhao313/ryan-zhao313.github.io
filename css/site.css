@@ -103,7 +103,10 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 #isles a:hover span, #isles a:focus-visible span { scale: 1.06; background: var(--press); color: var(--press-ink); box-shadow: 0 4px 0 var(--press-edge); }
 #isles a:hover:active span { scale: 1; translate: 0 3px; box-shadow: 0 1px 0 var(--press-edge); }
 
-#paper { position: absolute; left: 0; top: 0; width: 76px; height: 64px; border-radius: 50%; }
+#paper { position: absolute; left: 0; top: 0; width: 76px; height: 64px; border-radius: 50%; text-decoration: none; }
+/* Like an unread notice, floating just above the sail. */
+#paper span { position: absolute; left: 50%; top: -20px; translate: -50% 0; width: 21px; height: 21px; display: grid; place-items: center; font: .85rem/1 Bagel, sans-serif; background: var(--press); color: #fff; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 0 var(--press-edge); transition: scale .16s ease-out; }
+#paper:hover span, #paper:focus-visible span { scale: 1.25; }
 
 /* --- the paper fleet --- */
 #tally { display: flex; gap: 16px; align-items: center; font-weight: 700; background: var(--paper); box-shadow: 0 4px 0 var(--edge); border-radius: 99px; padding: 0 18px; min-height: 48px; white-space: nowrap; }
@@ -154,8 +157,8 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .fleet #card .also button { background: var(--hover); border: 0; box-shadow: 0 4px 0 var(--edge); } .fleet #card .also button:hover { background: var(--edge); } .fleet #card .also button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
 .fleet #card kbd { font: 700 .8rem/1 Rethink, sans-serif; color: #0d3742; background: #fff; border-radius: 6px; padding: 4px 7px; margin-left: 10px; vertical-align: middle; }
 body.fleet .low { justify-content: center; }
-/* The paper boat is only a way in where there are keys to steer with. */
-@media (pointer: coarse) { #paper { display: none; } }
+/* The paper boat is only a way in where there are keys to steer with, and room to play. */
+@media (pointer: coarse), (max-width: 760px) { #paper { display: none; } }
 @media (max-width: 760px) { #tally { gap: 9px; padding: 0 11px; min-height: 44px; font-size: .85rem; } }
 
 /* --- the book --- */

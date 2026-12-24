@@ -15,7 +15,8 @@ let letters = [],
   whale = null,
   shark = null,
   quiet = 9,
-  paper = null;
+  paper = null,
+  held = false;
 
 const scene = {
   sorts: true,
@@ -123,6 +124,8 @@ const scene = {
       store.set('sessionStorage', 'pib-aboard', true);
       sound.fx('aboard');
     });
+    for (const type of ['pointerenter', 'focus']) paper.addEventListener(type, () => (held = true));
+    for (const type of ['pointerleave', 'blur']) paper.addEventListener(type, () => (held = false));
     const r = rng(w.day.seed);
     w.cast = {
       dog: dogToday(w.day.seed),
@@ -195,7 +198,7 @@ const scene = {
     if (shark) glide(w, shark, dt);
     for (const o of ships) sail(w, o, dt);
     if (whale) surface(w, whale, dt);
-    paper.style.transform = `translate(${ships[0].x * w.scale}px, ${ships[0].y * w.scale}px) translate(-50%, -60%)`;
+    paper.style.transform = `translate(${ships[0].x * w.scale}px, ${(ships[0].y - hop(ships[0])) * w.scale}px) translate(-50%, -60%)`;
     const crew = [];
     isles.forEach((k, i) => {
       const s = k.R / 170,
@@ -332,6 +335,8 @@ function rim(w, k, h) {
     return sum / 11;
   });
 }
+/* Phones and narrow windows can't play the paper boat's game, so there it's only scenery. The style sheet hides its link to match. */
+const scenery = matchMedia('(pointer: coarse), (max-width: 760px)');
 /* Open water, away from the islands, their buttons and the title. It runs on past both sides of the screen. */
 const open = (w, x, y) =>
   y > 100 &&
@@ -365,12 +370,26 @@ function chart(w) {
   sea = { span, cols, rows, s, at, free };
 }
 const seen = (w, p) => p.x > 60 && p.x < w.W - 60;
+/* The paper boat stays out of the islands' pools, and keeps the badge above it clear of the top bar and the islands' buttons. */
+const roomy = (w, p) => {
+  if (scenery.matches) return seen(w, p);
+  const u = 1 / w.scale;
+  return (
+    seen(w, p) &&
+    p.y > 136 * u &&
+    isles.every(
+      k =>
+        Math.hypot(k.x - p.x, k.y - p.y) > k.R &&
+        (Math.abs(k.x - p.x) > 125 * u || Math.abs(k.y + k.R + 40 * u - p.y) > 52 * u),
+    )
+  );
+};
 const across = d => d - Math.round(d / sea.span) * sea.span;
 const gap = (p, q) => Math.hypot(across(p.x - q.x), p.y - q.y);
 /** The largest stretch of open water that can be sailed without leaving the screen. */
 function basin(w) {
   const { cols, free, at } = sea,
-    left = new Set(free.flatMap((ok, i) => (ok && seen(w, at(i)) ? [i] : [])));
+    left = new Set(free.flatMap((ok, i) => (ok && roomy(w, at(i)) ? [i] : [])));
   let best = [];
   for (const first of left) {
     const pool = [first];
@@ -395,7 +414,7 @@ function route(w, o) {
   if (start < 0) return [];
   const clear = i =>
       free[i] &&
-      (!o.stays || seen(w, at(i))) &&
+      (!o.stays || (o.deep ? seen : roomy)(w, at(i))) &&
       others.every(q => {
         const d = gap(at(i), q);
         return d > (q === whale ? 180 : 125) || d > gap(o, q) + 8;
@@ -513,12 +532,22 @@ function glide(w, o, dt) {
   c.restore();
   if (o.way.length < 3 && o.show < 0.02) shark = null;
 }
+/* Where it's a way in, the paper boat hops now and then to be noticed, and waits when pointed at. */
+const HOP = 0.55,
+  EVERY = 5;
+const hop = o => (o.stays && !scenery.matches && !calm && o.beat < HOP ? Math.sin((o.beat / HOP) * Math.PI) * 26 : 0);
 /** Sails slowly round the page, giving way to any ship ahead. The paper boat is a way in, so it never sails out of sight. */
 function sail(w, o, dt) {
   const c = w.ctx,
     L = w.small ? 62 : 78;
   o.t += dt;
   o.wait = (o.wait ?? 0) - dt;
+  if (o.stays && !scenery.matches) {
+    const was = o.beat ?? EVERY - 1.5;
+    o.beat = was + dt;
+    if (was < HOP && o.beat >= HOP) for (const r of [16, 30]) w.splash(o.x, o.y + 14, r);
+    if (o.beat > EVERY && !held) o.beat = 0;
+  }
   const ahead = afloat().some(
     q => q !== o && gap(o, q) < (q === whale ? 190 : 135) && across(q.x - o.x) * Math.cos(o.a) + (q.y - o.y) * Math.sin(o.a) > 0,
   );
@@ -528,7 +557,7 @@ function sail(w, o, dt) {
   }
   while (o.way?.length && gap(o, o.way[0]) < 44) o.way.shift();
   const to = o.way?.[0];
-  o.v = lerp(o.v, to ? (ahead ? 12 : 24) : 0, Math.min(1, dt * 0.8));
+  o.v = lerp(o.v, to && !(o.stays && held) ? (ahead ? 12 : 24) : 0, Math.min(1, dt * 0.8));
   if (to) {
     const want = Math.atan2(to.y - o.y, across(to.x - o.x));
     o.a += clamp(angleTo(o.a, want), -1, 1) * dt * 1.6;
@@ -546,7 +575,7 @@ function sail(w, o, dt) {
   c.ellipse(o.x + 3, o.y + L * 0.2, L * 0.44, L * 0.07, 0, 0, TAU);
   c.fill();
   c.save();
-  c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5);
+  c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5 - hop(o));
   drawShip(c, o.kind, o.t, L, o.face);
   c.restore();
 }
