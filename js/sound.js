@@ -1,6 +1,7 @@
 import { rng, store } from './math.js';
 import { turn, opening, playBar } from './music.js';
 import { WET, even } from './water.js';
+import { buzz } from './haptics.js';
 import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
 const PENTA = [0, 2, 4, 7, 9];
@@ -132,7 +133,7 @@ export const sound = {
     const first = !this.setUp, was = this.scene; this.setUp = true; this.keep(); this.scene = scene; this.day = day;
     if (!first) { if (this.ctx) this.tune(scene !== was); return; }
     document.addEventListener('click', e => { if (e.target.closest('button')) this.fx('tap'); });
-    for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, () => this.start(), { capture: true });
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => this.start(), { capture: true });
     document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.on && this.ctx.resume(); });
     if (store.get('sessionStorage', 'pib-bars', null)) this.start();
     addEventListener('pageshow', e => { if (e.persisted && this.band) { this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .3); } });
@@ -140,8 +141,11 @@ export const sound = {
   },
   /** Remembers how far this page's tune has got. */
   keep() { if (this.ctx) store.set('sessionStorage', 'pib-bars', { ...store.get('sessionStorage', 'pib-bars', {}), [this.scene]: this.at }); },
+  /** An iPhone on silent mutes web audio unless the page says it is playing media, the way a video or music site does. */
+  session() { try { if (navigator.audioSession) navigator.audioSession.type = this.on ? 'playback' : 'auto'; } catch { /* older Safari */ } },
   start() {
     if (!this.on) return;
+    this.session();
     if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume(); return; }
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     const c = this.ctx = new Ctx(), band = this.band = new Band(c);
@@ -157,11 +161,12 @@ export const sound = {
     if (this.scene === 'hill' && !band.takes.grass) ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(BARKS, Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
-  toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); if (!this.ctx) return this.start(); if (this.on) this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
+  toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); this.session(); if (!this.ctx) return this.start(); if (this.on) this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
   leave() { if (this.ctx) this.band.master.gain.setTargetAtTime(0, this.ctx.currentTime + .1, .12); },
   get ready() { return this.ctx && this.on; },
   /** Plays one effect. Only one sounds at a time: a more important one fades out whatever is playing, a less important one waits for another day. */
   fx(name, arg) {
+    buzz(name);
     if (!this.ready) return;
     const [rank, len, trim, make] = FX[name], c = this.ctx, b = this.band, now = this.now, t = c.currentTime;
     const busy = now && t < now.end; if (busy && (rank < now.rank || (name === now.name && t - now.at < .06))) return;
