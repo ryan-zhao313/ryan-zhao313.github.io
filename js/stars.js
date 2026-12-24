@@ -1,18 +1,21 @@
 import { stage, clamp, lerp, TAU, sound, book, rng, smooth } from './core.js';
 import { buzz } from './haptics.js';
 import { SHAPES, starDot } from './creatures.js';
+import { showCard, hideCard } from './card.js';
 
-let shape, gaps = [], stars = [], held = null, done = 0, order = [], round = 0, sky = [], sparks = [], drifting = [], flash = 0, SIZE = 300, box = {};
+let shape, gaps = [], stars = [], held = null, done = 0, order = [], round = 0, sky = [], sparks = [], drifting = [], flash = 0, fresh = false, carded = false, SIZE = 300, box = {};
 
 function layout(w) { box = { x: w.W / 2, y: w.floor * (w.tall ? .38 : .37), w: Math.min(w.W * .66, 640), h: Math.min(w.floor * .42, 390) }; box.y = Math.max(box.y, 90 / w.scale + box.h / 2); }
 const gapAt = ([x, y]) => ({ x: box.x + (x - .5) * box.w, y: box.y + (y - .5) * box.h });
 function deal(w) {
-  shape = order[round++ % order.length]; done = 0; flash = 0; layout(w);
+  shape = order[round++ % order.length]; done = 0; flash = 0; carded = false; layout(w);
   gaps = shape.pts.map(p => ({ p, ...gapAt(p), full: false }));
   const n = gaps.length;
   stars = gaps.map((g, i) => ({ x: w.W * (.5 + (i - (n - 1) / 2) * Math.min(.1, .76 / n)), y: w.floor * (w.tall ? .85 : .81) + Math.sin(i * 2.1) * 26, vx: 0, vy: 0, r: 15, spin: i, hop: 0, set: null, born: -i * .18 }));
   w.hint(round === 1 ? 'Pull a star back, then let go to fling it into a gap.' : 'A few more have fallen.');
 }
+/** Puts the finished picture away and drops the next few stars. */
+function next(w) { if (!carded) return; hideCard(); deal(w); document.getElementById('play').focus({ preventScroll: true }); }
 const scene = {
   trees: 26, near: .76,
   time: 'night', weather: 'clear', words: 'Night, very still', again: 'New sky',
@@ -24,6 +27,7 @@ const scene = {
   },
   resized(w, kx, ky) { layout(w); gaps.forEach(g => Object.assign(g, gapAt(g.p))); for (const s of stars) if (s.set) { s.x = s.set.x; s.y = s.set.y; } else { s.x *= kx; s.y *= ky; } held = null; },
   press(w) {
+    if (carded) { if (flash > 4) next(w); return; }
     const P = w.pointer; let best = null, bd = 62; for (const s of stars) if (!s.set && s.born >= 0) { const d = Math.hypot(s.x - P.x, s.y - P.y); if (d < bd) { bd = d; best = s; } }
     if (best) { held = best; held.ox = P.x; held.oy = P.y; held.pull = 0; best.vx = best.vy = 0; sound.fx('grab'); } else { w.splash(P.x, P.y, 20, 1.3); sound.fx('splash'); }
   },
@@ -48,13 +52,13 @@ const scene = {
       s.x = clamp(s.x, 24, w.W - 24); s.y = clamp(s.y, 24, w.floor - 24);
       for (const q of stars) if (q !== s && !q.set && q !== held && q.born >= 0) { const dx = s.x - q.x, dy = s.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 32) { const push = (32 - d) / 2; s.x += dx / d * push; s.y += dy / d * push; q.x -= dx / d * push; q.y -= dy / d * push; const imp = (q.vx - s.vx) * dx / d + (q.vy - s.vy) * dy / d; if (imp > 0) { s.vx += dx / d * imp * .9; s.vy += dy / d * imp * .9; q.vx -= dx / d * imp * .9; q.vy -= dy / d * imp * .9; sound.fx('bump'); } } }
     }
-    sparks = sparks.filter(p => (p.t += dt * 1.3) < 1); if (done === gaps.length) { flash += dt; if (flash > 6.5) deal(w); }
+    sparks = sparks.filter(p => (p.t += dt * 1.3) < 1); if (done === gaps.length) { flash += dt; if (flash > 2.6 && !carded) { carded = true; w.hint(''); showCard(shape, { fresh, action: 'More stars', done: () => next(w) }); } }
   },
   draw() {},
   glow(w, dt) {
     const c = w.ctx;
     for (const s of sky) { const x = s.x * w.W, y = s.y * w.H; if (w.landAt(x, y) > -.08) continue; c.globalAlpha = .35 + .4 * Math.sin(w.t * .8 + s.p) ** 2; c.fillStyle = '#dbe9ff'; c.beginPath(); c.arc(x, y, s.s, 0, TAU); c.fill(); }
-    c.globalAlpha = 1; const all = done === gaps.length, glowUp = all ? smooth(0, 1.6, flash) * (1 - smooth(5.6, 6.5, flash)) : 0;
+    c.globalAlpha = 1; const all = done === gaps.length, glowUp = all ? smooth(0, 1.6, flash) : 0;
     shape.lines.forEach(([a, b]) => {
       const A = gaps[a], B = gaps[b], lit = A.full && B.full; c.setLineDash(lit ? [] : [2, 13]); c.lineCap = 'round'; c.lineWidth = lit ? 2.4 + glowUp * 2.4 : 2; c.strokeStyle = lit ? `rgba(214,230,255,${.65 + glowUp * .35})` : 'rgba(190,215,255,.34)';
       c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
@@ -73,6 +77,6 @@ const scene = {
     for (const f of drifting) { f.x += Math.sin(w.t * .3 + f.p) * dt * .012; f.y += Math.cos(w.t * .23 + f.p * 2) * dt * .012; const x = f.x * w.W, y = f.y * w.H; if (w.landAt(x, y) < 0) continue; c.globalAlpha = Math.max(0, Math.sin(w.t * 1.1 + f.p)) * .9; const g = c.createRadialGradient(x, y, 0, x, y, 17); g.addColorStop(0, '#f1ff9a'); g.addColorStop(.2, 'rgba(214,255,120,.6)'); g.addColorStop(1, 'rgba(200,255,100,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 17, 0, TAU); c.fill(); } c.globalAlpha = 1;
   },
 };
-function finish(w) { const fresh = book.add(shape.id); setTimeout(() => sound.fx('finale'), 350); w.hint(`${shape.name}. ${shape.note}${fresh ? ' It\'s in your book.' : ''}`); }
+function finish(w) { fresh = book.add(shape.id); setTimeout(() => sound.fx('finale'), 350); w.hint(`${shape.name}.`); }
 stage('stars', scene);
 window.game.debug = () => ({ done, shape: shape.id, gaps: gaps.map(g => ({ x: g.x, y: g.y, full: g.full })), stars: stars.map(s => ({ x: s.x, y: s.y, set: !!s.set, v: Math.hypot(s.vx, s.vy) })) });
