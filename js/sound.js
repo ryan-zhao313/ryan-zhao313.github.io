@@ -1,5 +1,6 @@
 import { rng, store } from './math.js';
 import { turn, opening, playBar } from './music.js';
+import { WET, even } from './water.js';
 
 const PENTA = [0, 2, 4, 7, 9];
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -7,7 +8,7 @@ const hz = m => 440 * 2 ** ((m - 69) / 12);
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
 export class Band {
   constructor(ctx) {
-    this.c = ctx; this.key = 65; this.strings = new Map();
+    this.c = ctx; this.key = 65; this.strings = new Map(); this.takes = {};
     this.master = ctx.createGain(); const soft = ctx.createBiquadFilter(), glue = ctx.createDynamicsCompressor();
     soft.type = 'lowpass'; soft.frequency.value = 5200; soft.Q.value = .3; glue.threshold.value = -18; glue.knee.value = 12; glue.ratio.value = 2; glue.attack.value = .01; glue.release.value = .25;
     this.master.connect(soft).connect(glue).connect(ctx.destination);
@@ -61,10 +62,13 @@ export class Band {
   }
   /** Leaves or cloth: a few soft grains rather than one long hiss. */
   rustle(t, vol, out, n = 4, f = 1500) { for (let i = 0; i < n; i++) this.hiss(f * (.75 + Math.random() * .5), t + i * .045 + Math.random() * .015, .07, vol * (.6 + Math.random() * .4), out); }
-  /** Water moved by a paw: a soft wash, then a few air bubbles, each a tiny ping that rises as it reaches the top. */
-  slosh(t, vol, out, n = 5, len = .16) {
-    this.hiss(1500, t, len * .6, vol, out); this.hiss(620, t + len * .2, len, vol * .8, out);
-    for (let i = 0; i < n; i++) { const f = 420 + Math.random() ** 2 * 900; this.glide(f, f * 1.25, t + .03 + Math.random() * len, .035 + 14 / f, vol * (.25 + Math.random() * .35), out); }
+  /** Works out one more take of a water sound. It takes a few milliseconds, so this is done ahead, one at a time. */
+  prepare(id) { const sr = 22050, d = even(WET[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
+  /** Plays any take but the last one, so that no two steps in a row are quite the same. */
+  take(id, t, vol, out) {
+    if (!this.takes[id]) this.prepare(id);
+    const kept = this.takes[id], s = this.c.createBufferSource(), g = this.c.createGain(), [buf] = kept.splice(Math.floor(Math.random() * Math.max(1, kept.length - 1)), 1); kept.push(buf);
+    s.buffer = buf; g.gain.value = vol; s.connect(g).connect(out); s.start(t);
   }
   /** A mallet note from the tune's own scale, so effects never clash with the music. */
   note(k, t, vol, out) { this.mallet(this.key + PENTA[k % 5] + 12 * Math.floor(k / 5), t, vol, out); }
@@ -130,9 +134,9 @@ export const FX = {
   nibble: [1, .16, 1.12, (b, t, o) => { b.glide(420, 640, t, .07, .1, o); b.glide(560, 820, t + .07, .06, .06, o); }],
   reel: [1, .14, 0.85, (b, t, o, k = 0) => { b.wood(400, t, .07, o); b.note(k, t, .06, o); }],
   hop: [1, .26, 0.85, (b, t, o) => { b.glide(210, 400, t, .2, .1, o); b.rustle(t, .05, o, 3); }],
-  paddle: [0, .24, .42, (b, t, o) => b.slosh(t, .1, o)],
-  wade: [2, .5, .85, (b, t, o) => { b.glide(210, 120, t, .12, .06, o); b.slosh(t, .1, o, 6, .22); b.slosh(t + .16, .06, o, 5, .24); }],
-  shake: [1, .5, 1.3, (b, t, o) => { for (let i = 0; i < 6; i++) b.hiss(1500, t + i * .062, .05, .1 - i * .013, o); for (let i = 0; i < 5; i++) { const f = 800 + Math.random() * 600; b.glide(f, f * 1.2, t + .1 + i * .07, .04, .03, o); } }],
+  paddle: [0, .3, 1, (b, t, o) => b.take('paddle', t, .0125, o)],
+  wade: [2, .7, 1, (b, t, o) => b.take('wade', t, .026, o)],
+  shake: [1, .7, 1, (b, t, o) => b.take('shake', t, .013, o)],
   skip: [1, .1, 1.40, (b, t, o) => b.glide(520, 760, t, .07, .1, o)],
   knock: [1, .16, 1.43, (b, t, o) => b.wood(210, t, .1, o)],
   bump: [1, .2, 1.32, (b, t, o) => b.wood(620, t, .1, o)],
@@ -174,6 +178,7 @@ export const sound = {
     band.master.gain.value = 0; band.master.gain.setTargetAtTime(1.45, c.currentTime, .5);
     this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
     setInterval(() => this.play(), 120); this.play();
+    if (this.scene === 'hill') Object.keys(WET).flatMap(id => [id, id, id, id]).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 90));
     const night = this.day.time === 'night'; const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(night ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
