@@ -65,8 +65,8 @@ const ANIMALS = {
 export const BOATS = [
   // The sail is a folded paper funnel.
   { id: 'paper', name: 'Paper boat',
-    back(c) { poly(c, '#cfdaf0', [-.42, -.06], [0, .06], [.44, -.06], [.2, .1], [-.2, .1]); },
-    front(c) { poly(c, '#ffffff', [-.52, -.1], [-.1, .03], [.12, .03], [.54, -.1], [.3, .2], [-.28, .2]); poly(c, '#e3eafa', [-.1, .03], [.12, .03], [.3, .2], [.01, .2]); },
+    back(c) { poly(c, '#bccbe8', [-.46, -.09], [0, -.14], [.48, -.09], [.12, 0], [-.1, 0]); },
+    front(c) { poly(c, '#ffffff', [-.5, -.1], [-.1, -.03], [.12, -.03], [.52, -.1], [.3, .22], [-.28, .22]); poly(c, '#d5dff3', [-.1, -.03], [.12, -.03], [.3, .22], [.01, .22]); },
     aim(c, a, k) { turned(c, MIDDLE, a, () => { const b = .47 - k * .08; poly(c, '#ffffff', [-.12, 0], [b, -.15], [b - .06, 0]); poly(c, '#d3def3', [-.12, 0], [b - .06, 0], [b, .15]); line(c, '#ff6b57', .03, [b, -.15], [b - .06, 0], [b, .15]); }); } },
   // The engine swings round, and the pipe is the barrel.
   { id: 'racer', name: 'Racer',
