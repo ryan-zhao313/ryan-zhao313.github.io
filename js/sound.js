@@ -1,22 +1,17 @@
-import { rng, clamp, store } from './math.js';
+import { rng, store } from './math.js';
+import { turn, opening, playBar } from './music.js';
 
-const SCALE = [0, 2, 4, 5, 7, 9, 11], PENTA = [0, 2, 4, 7, 9];
+const PENTA = [0, 2, 4, 7, 9];
 const hz = m => 440 * 2 ** ((m - 69) / 12);
-const degree = d => SCALE[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
-const KEYS = { home: 65, lake: 65, hill: 67, stars: 60 }, PACE = { sunny: 96, rain: 80, night: 74 };
-export const moodOf = (scene, day) => scene === 'stars' || day.time === 'night' || day.time === 'evening' ? 'night' : day.weather === 'rain' ? 'rain' : 'sunny';
-/* Chord roots as scale steps, one bar each. The tune is played A A B A. */
-const A = [0, 5, 1, 4, 2, 5, 3, 4], B = [3, 2, 1, 0, 3, 2, 1, 4];
-const RHYTHMS = [[0, 1.6], [0, 1, 2.6], [1, 2], [0, 2], [.6, 2], [1, 2.6]];
 
-/** Instruments and score on any audio context, so the same code can be rendered offline to check levels. */
+/** The instruments on any audio context, so the same code can be rendered offline to check levels. */
 export class Band {
-  constructor(ctx, scene, seed, mood = 'sunny') {
-    this.c = ctx; this.key = KEYS[scene] ?? KEYS.home; this.mood = mood; this.beat = 60 / PACE[mood]; this.strings = new Map();
+  constructor(ctx) {
+    this.c = ctx; this.key = 65; this.strings = new Map();
     this.master = ctx.createGain(); const soft = ctx.createBiquadFilter(), glue = ctx.createDynamicsCompressor();
     soft.type = 'lowpass'; soft.frequency.value = 5200; soft.Q.value = .3; glue.threshold.value = -18; glue.knee.value = 12; glue.ratio.value = 2; glue.attack.value = .01; glue.release.value = .25;
     this.master.connect(soft).connect(glue).connect(ctx.destination);
-    this.music = ctx.createGain(); this.level = { sunny: .2, rain: .18, night: .22 }[mood]; this.music.gain.value = this.level; const pocket = this.pocket = ctx.createBiquadFilter(); pocket.type = 'peaking'; pocket.frequency.value = 2200; pocket.Q.value = .7; this.music.connect(pocket).connect(this.master); this.fx = ctx.createGain(); this.fx.gain.value = .9; this.fx.connect(this.master);
+    this.music = ctx.createGain(); this.duck = ctx.createGain(); const pocket = this.pocket = ctx.createBiquadFilter(); pocket.type = 'peaking'; pocket.frequency.value = 2200; pocket.Q.value = .7; this.music.connect(this.duck).connect(pocket).connect(this.master); this.fx = ctx.createGain(); this.fx.gain.value = .9; this.fx.connect(this.master);
     /* One small wooden room for everything, so the effects sound like they are in the same place as the band. */
     const room = ctx.createConvolver(), early = ctx.createDelay(.1), n = Math.floor(ctx.sampleRate * .6), buf = ctx.createBuffer(2, n, ctx.sampleRate); early.delayTime.value = .014;
     for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let s = 0; for (let i = 0; i < n; i++) { s += ((Math.random() * 2 - 1) - s) * .3; d[i] = s * Math.min(1, i / 200) * (1 - i / n) ** 4; } }
@@ -24,15 +19,6 @@ export class Band {
     pocket.connect(this.wet); const send = ctx.createGain(); send.gain.value = 1.2; this.fx.connect(send).connect(this.wet);
     const len = ctx.sampleRate * 5, d = (this.noise = ctx.createBuffer(1, len, ctx.sampleRate)).getChannelData(0); let s = 0;
     for (let i = 0; i < len; i++) { s = (s + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = s * 3.4 * Math.min(1, i / 9000, (len - i) / 9000); }
-    this.compose(rng(seed * 13 + scene.length * 7));
-  }
-  compose(r) {
-    const phrase = roots => { let last = 9; const bars = []; const motif = [r.pick(RHYTHMS), r.pick(RHYTHMS)];
-      roots.forEach((root, i) => {
-        if (i % 4 === 3) { const to = [root, root + 2, root + 4, root + 7].sort((p, q) => Math.abs(p - last) - Math.abs(q - last))[0]; last = clamp(to, 6, 14); bars.push([[0, last]]); return; }
-        bars.push(motif[i % 2].map((b, j) => { if (j === 0) { const near = [root, root + 2, root + 4, root + 7, root + 9].sort((p, q) => Math.abs(p - last) - Math.abs(q - last)); last = near[r() < .65 ? 0 : 1]; } else last += r.pick([-1, 1, 1, -1, 2, -2]); last = clamp(last, 6, 14); return [b, last]; }));
-      }); return bars; };
-    const a = phrase(A), b = phrase(B); this.song = [[A, a], [A, a], [B, b], [A, a]].flatMap(([roots, tune], s) => roots.map((root, i) => ({ root, tune: (s === 0 && i < 4) || i % 4 === 2 ? [] : tune[i] })));
   }
   tone(type, f, t, len, vol, attack, out, cut) {
     const o = this.c.createOscillator(), g = this.c.createGain(); o.type = type; o.frequency.value = f;
@@ -87,16 +73,22 @@ export class Band {
     const c = this.c, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * .55, t + len); f.Q.value = .6; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 2.2, t + .03); g.gain.setTargetAtTime(0, t + .03, len / 3.5); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 3, len * 2);
   }
-  bar(i, t) {
-    const { root, tune } = this.song[i % this.song.length], b = this.beat, { mood } = this, late = () => Math.random() * .014, soft = () => .8 + Math.random() * .3;
-    const near = d => { let m = this.key + degree(d) - 12; while (m < 52) m += 12; while (m > 66) m -= 12; return m; }, ch = [2, 4, 6, 8].map(d => near(root + d)).sort((p, q) => p - q);
-    const low = this.key + degree(root) - 24, R = low < 36 ? low + 12 : low > 47 ? low - 12 : low; this.bass(R, t, .3); if (mood !== 'rain') this.bass(R + (root === 6 ? 6 : 7), t + b * 2 + late(), .2);
-    if (mood === 'rain') { ch.slice(0, 3).forEach((m, k) => this.felt(m, t + k * .03, .05 * soft())); this.felt(ch[3], t + b * 2.6, .035); }
-    else if (mood === 'night') { for (const at of [1, 2.6]) ch.slice(0, 3).forEach((m, k) => this.pluck(m, t + b * at + k * .02 + late(), .07 * soft(), 1, 1100)); }
-    else for (const [at, k] of [[0, 0], [1, 2], [1.6, 1], [2.6, 3], [3, 1], [3.6, 2]]) this.pluck(ch[k], t + b * at + late(), .12 * soft());
-    if (mood !== 'rain') { this.brush(t + b, .018, .2); this.brush(t + b * 3, .018, .2); this.brush(t + b * 3.6, .009, .07); }
-    tune.forEach(([at, d], k) => { const m = this.key + degree(d) - 12, when = t + b * at + late(), v = (k ? .12 : .15) * soft(); if (mood === 'sunny') this.mallet(m, when, v); else this.felt(m, when, v * .75); });
+  /** A held reed: slow to speak, dark, with a little wobble that arrives late. */
+  reed(m, t, len, vol, type, cut) {
+    const c = this.c, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), v = c.createOscillator(), d = c.createGain(), f = hz(m);
+    o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .3; v.frequency.value = 4.8; d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(f * .005, t + Math.min(.5, len)); v.connect(d).connect(o.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .05); g.gain.setTargetAtTime(vol * .7, t + .06, .3); g.gain.setTargetAtTime(0, t + len * .86, .07); o.connect(lp).connect(g).connect(this.music); for (const n of [o, v]) { n.start(t); n.stop(t + len + .5); }
   }
+  lead(kind, m, t, len, vol) {
+    if (kind === 'marimba') this.mallet(m, t, vol);
+    if (kind === 'piano') this.felt(m, t, vol * .8);
+    if (kind === 'guitar') { this.pluck(m, t, vol * 1.25, 1.6, 1500); this.pluck(m - 12, t, vol * .3, 1.2, 900); }
+    if (kind === 'melodica') { this.reed(m, t, len, vol * .3, 'sawtooth', 1150); this.reed(m, t, len, vol * .3, 'triangle', 1500); }
+    if (kind === 'whistle') { this.reed(m + 12, t, len, vol * .2, 'sine', 3000); this.mallet(m, t, vol * .6); }
+    if (kind === 'bell') { this.tone('sine', hz(m), t, 1.5, vol * .75, .03, this.music); this.tone('sine', hz(m + 12), t, .7, vol * .16, .02, this.music); }
+  }
+  /** The next bar of a page's music. Returns how long it lasts. */
+  bar(scene, at, t) { const { tune, n, seconds } = turn(scene, at); this.key = tune.key; this.music.gain.setValueAtTime(tune.level, t); playBar(this, tune, n, t); return seconds; }
 }
 
 const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16, vol, o); b.glide(480 / big, 1050 / big, t + .07, .1, vol / 3, o); b.hiss(900, t, .22 * big, vol * .7, o); };
@@ -170,21 +162,21 @@ export const sound = {
     document.addEventListener('click', e => { if (e.target.closest('button')) this.fx('tap'); });
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, () => this.start(), { capture: true });
     document.addEventListener('visibilitychange', () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.on && this.ctx.resume(); });
-    if (store.get('sessionStorage', 'pib-bar', null) !== null) this.start();
+    if (store.get('sessionStorage', 'pib-bars', null)) this.start();
     addEventListener('pageshow', e => { if (e.persisted && this.band) { this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .3); } });
-    addEventListener('pagehide', () => { if (this.ctx) store.set('sessionStorage', 'pib-bar', this.at ?? 0); });
+    addEventListener('pagehide', () => { if (this.ctx) store.set('sessionStorage', 'pib-bars', { ...store.get('sessionStorage', 'pib-bars', {}), [this.scene]: this.at }); });
   },
   start() {
     if (!this.on) return;
     if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; }
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-    const c = this.ctx = new Ctx(), band = this.band = new Band(c, this.scene, this.day.seed, moodOf(this.scene, this.day));
+    const c = this.ctx = new Ctx(), band = this.band = new Band(c);
     band.master.gain.value = 0; band.master.gain.setTargetAtTime(1.45, c.currentTime, .5);
-    this.at = (store.get('sessionStorage', 'pib-bar', -1) + 1) % 32; this.next = c.currentTime + .25;
+    this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
     setInterval(() => this.play(), 120); this.play();
     const night = this.day.time === 'night'; const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(night ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
   },
-  play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) { this.band.bar(this.at, this.next); this.next += this.band.beat * 4; this.at = (this.at + 1) % 32; } },
+  play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },
   toggle() { this.on = !this.on; store.set('localStorage', 'pib-sound', this.on); if (!this.ctx) return this.start(); if (this.on) this.ctx.resume(); this.band.master.gain.setTargetAtTime(this.on ? 1.45 : 0, this.ctx.currentTime, .12); },
   leave() { if (this.ctx) this.band.master.gain.setTargetAtTime(0, this.ctx.currentTime + .1, .12); },
   get ready() { return this.ctx && this.on; },
@@ -196,6 +188,6 @@ export const sound = {
     if (now) { now.out.gain.cancelScheduledValues(t); now.out.gain.setTargetAtTime(0, t, busy ? .012 : .05); }
     const out = c.createGain(), at = t + (busy ? .03 : 0); out.gain.value = trim; out.connect(b.fx); make(b, at, out, arg);
     this.now = { name, rank, at, end: at + len, out };
-    if (rank) { const dip = rank > 1 ? .55 : .8; for (const [p, down, back] of [[b.music.gain, b.level * dip, b.level], [b.pocket.gain, rank > 1 ? -6 : -3, 0]]) { p.cancelScheduledValues(t); p.setTargetAtTime(down, t, .03); p.setTargetAtTime(back, at + len, .3); } }
+    if (rank) { const dip = rank > 1 ? .55 : .8; for (const [p, down, back] of [[b.duck.gain, dip, 1], [b.pocket.gain, rank > 1 ? -6 : -3, 0]]) { p.cancelScheduledValues(t); p.setTargetAtTime(down, t, .03); p.setTargetAtTime(back, at + len, .3); } }
   },
 };
