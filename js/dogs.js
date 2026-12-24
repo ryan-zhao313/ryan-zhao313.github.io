@@ -1,5 +1,7 @@
 import { TAU, clamp, lerp, smooth, store } from './math.js';
 import { puffy } from './puffy.js';
+import { unlocked } from './unlocks.js';
+import { facePicture } from './picker.js';
 
 const INK = '#1b1d24',
   H = Math.PI,
@@ -11,6 +13,8 @@ const INK = '#1b1d24',
 export const DOGS = [
   {
     id: 'collie',
+    by: 'herds',
+    need: 1,
     thigh: '#343945',
     lie: [0.117, 1.7, -0.08],
     neck: 0.07,
@@ -120,6 +124,8 @@ export const DOGS = [
   },
   {
     id: 'dachshund',
+    by: 'herds',
+    need: 6,
     lie: [0.007, 0.9, -0.24],
     neck: 0.03,
     name: 'Dachshund',
@@ -157,6 +163,8 @@ export const DOGS = [
   },
   {
     id: 'golden',
+    by: 'herds',
+    need: 10,
     thigh: '#efb457',
     lie: [0.15, 1.1, -0.24],
     neck: 0.06,
@@ -196,6 +204,8 @@ export const DOGS = [
   },
   {
     id: 'maltese',
+    by: 'herds',
+    need: 3,
     lie: [0.107, 1.1, -0.24, -1.75],
     name: 'Maltese',
     head: [0.23, -0.15],
@@ -234,34 +244,23 @@ export const DOGS = [
   },
 ];
 /** The dog the player chose, or nothing while they take turns. */
-export const dogChosen = () => DOGS.find(d => d.id === store.get('localStorage', 'pib-dog', null));
+export const dogChosen = () => DOGS.find(d => d.id === store.get('localStorage', 'pib-dog', null) && unlocked(d));
 export const chooseDog = id => store.set('localStorage', 'pib-dog', id);
-/** The dog on duty: the chosen one, or Ruby on a first visit and then the next one each new day. */
+/** The dog on duty: the chosen one, or Ruby on a first visit and then the next unlocked one each new day. */
 export function dogToday(seed) {
   const mine = dogChosen();
   if (mine) return mine;
   const was = store.get('sessionStorage', 'pib-dog', null);
-  if (was?.seed === seed && DOGS[was.i]) return DOGS[was.i];
-  const i = was ? (was.i + 1) % DOGS.length : 1;
+  if (was?.seed === seed && DOGS[was.i] && unlocked(DOGS[was.i])) return DOGS[was.i];
+  let i = was ? was.i : 0;
+  do i = (i + 1) % DOGS.length;
+  while (!unlocked(DOGS[i]));
   store.set('sessionStorage', 'pib-dog', { seed, i });
   return DOGS[i];
 }
 /** A round picture of the dog's face, `size` pixels across. */
-export function dogFace(dog, size) {
-  const k = document.createElement('canvas'),
-    c = k.getContext('2d'),
-    L = size * 3.4;
-  k.width = k.height = size * 2;
-  k.style.width = k.style.height = `${size}px`;
-  c.beginPath();
-  c.arc(size, size, size, 0, TAU);
-  c.clip();
-  c.fillStyle = '#a5dc8f';
-  c.fillRect(0, 0, size * 2, size * 2);
-  c.translate(size - dog.head[0] * L, size - dog.head[1] * L);
-  drawDog(c, { ...dog, open: 1, mood: 'run' }, 0.2, L, 0);
-  return k;
-}
+export const dogFace = (dog, size, dark) =>
+  facePicture(size, '#a5dc8f', size * 3.4, dog.head, c => drawDog(c, { ...dog, open: 1, mood: 'run' }, 0.2, size * 3.4, 0), dark);
 export const TRICKS = ['jump', 'stand', 'spin', 'roll', 'sit'];
 /** A trick from start (`k` = 0) to end (1), with the ground at y = 0. */
 export function drawTrick(c, dog, trick, k, t, L) {

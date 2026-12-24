@@ -15,11 +15,16 @@ function pair(size) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) shelves.clear();
 });
-const wipe = (c, size) => {
-  c.setTransform(1, 0, 0, 1, 0, 0);
+/* Only the part in use: the canvases are square and most drawings are not. */
+const wipe = (c, w, n) => {
+  c.restore();
+  c.save();
   c.globalCompositeOperation = 'source-over';
   c.globalAlpha = 1;
-  c.clearRect(0, 0, size, size);
+  c.beginPath();
+  c.rect(0, 0, w, n);
+  c.clip();
+  c.clearRect(0, 0, w, n);
 };
 /** Paints a flat drawing off screen, then rounds it with one soft light from the top left. Shading the finished picture means no parts can poke through each other. `paint` may call its second argument to finish a layer, so what comes next gets an unbroken edge of its own. `box` is the room the drawing needs, as left, top, right, bottom in units of L: work grows with its area. `shadow` casts the drawing's own outline. */
 export function puffy(c, L, paint, { k = 1, box = [-1, -1, 1, 1], shadow } = {}) {
@@ -35,9 +40,12 @@ export function puffy(c, L, paint, { k = 1, box = [-1, -1, 1, 1], shadow } = {})
     mid = m.f - y;
   if (u < 2 || x > c.canvas.width || y > c.canvas.height || x + w < 0 || y + n < 0) return;
   const size = 2 ** Math.max(6, Math.ceil(Math.log2(Math.max(w, n)))),
+    room = Math.ceil(Math.max(0.028 * u, ...(shadow ? [Math.abs(shadow.x * s), Math.abs(shadow.y * s)] : []))) + 1,
+    W = Math.min(size, w + room),
+    N = Math.min(size, n + room),
     [a, spare] = pair(size);
   let b = spare;
-  wipe(a, size);
+  wipe(a, W, N);
   const onto = (from, alpha = c.globalAlpha, dx = 0, dy = 0) => {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -59,28 +67,28 @@ export function puffy(c, L, paint, { k = 1, box = [-1, -1, 1, 1], shadow } = {})
     a.fillRect(0, 0, w, n);
     if (shadow) {
       const [f] = pair(size);
-      wipe(f, size);
-      f.drawImage(a.canvas, 0, 0);
+      wipe(f, W, N);
+      f.drawImage(a.canvas, 0, 0, W, N, 0, 0, W, N);
       f.globalCompositeOperation = 'source-in';
       f.fillStyle = shadow.col;
       f.fillRect(0, 0, w, n);
       f.globalCompositeOperation = 'destination-out';
-      f.drawImage(a.canvas, -shadow.x * s, -shadow.y * s);
+      f.drawImage(a.canvas, 0, 0, W, N, -shadow.x * s, -shadow.y * s, W, N);
       onto(f, shadow.alpha, shadow.x * s, shadow.y * s);
     }
     if (!b) [, b] = pair(size);
-    wipe(b, size);
-    b.drawImage(a.canvas, 0, 0);
+    wipe(b, W, N);
+    b.drawImage(a.canvas, 0, 0, W, N, 0, 0, W, N);
     b.globalCompositeOperation = 'source-in';
     b.fillStyle = `rgba(44,24,92,${0.16 * k})`;
     b.fillRect(0, 0, w, n);
     b.globalCompositeOperation = 'destination-out';
-    b.drawImage(a.canvas, -0.008 * u, -0.028 * u);
+    b.drawImage(a.canvas, 0, 0, W, N, -0.008 * u, -0.028 * u, W, N);
     onto(a);
     onto(b);
     b = null;
     a.globalCompositeOperation = 'source-over';
-    a.clearRect(0, 0, size, size);
+    a.clearRect(0, 0, W, N);
     a.restore();
   };
   a.save();

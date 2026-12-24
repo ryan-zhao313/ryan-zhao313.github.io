@@ -17,7 +17,8 @@ import {
 } from './creatures.js';
 import { buildPicker } from './picker.js';
 import { contact, dim, drawTuft } from './scenery.js';
-import { openCard } from './card.js';
+import { openCard, showNew } from './card.js';
+import { startCount, unlocked, progress, earn } from './unlocks.js';
 import { iphone } from './haptics.js';
 
 const dog = { x: 0, y: 0, v: 0, t: 0, step: 0, side: 1, face: 1 },
@@ -28,6 +29,7 @@ let herd = [],
   hold = 0,
   rested = { x: 0, y: 0 },
   charge = 0,
+  news = [],
   home = 0,
   stones = [],
   flowers = [],
@@ -268,7 +270,7 @@ function pose(o, L) {
   };
 }
 /** The dog on its own, showing off one trick after another. At night a moon behind it keeps a dark coat visible on the dark card. */
-function tricks(w) {
+function tricks(w, dog = breed) {
   const order = rng(performance.now()).shuffle(TRICKS);
   return (c, t) => {
     const n = Math.floor(t / 3.1);
@@ -279,7 +281,7 @@ function tricks(w) {
       c.fill();
     }
     c.translate(0, 126);
-    drawTrick(c, breed, order[n % order.length], clamp(((t % 3.1) - 0.3) / 2.6), t, 124 + breed.size * 0.66);
+    drawTrick(c, dog, order[n % order.length], clamp(((t % 3.1) - 0.3) / 2.6), t, 124 + dog.size * 0.66);
   };
 }
 
@@ -290,19 +292,27 @@ const buildDogPicker = w =>
     id: 'dogs',
     title: 'Change dog',
     group: 'Dog',
-    items: [...DOGS.map(d => [d.id, d.name]), ['turns', 'Take turns']],
+    items: [...[...DOGS].sort((a, b) => (a.need ?? 0) - (b.need ?? 0)).map(d => [d.id, d.name]), ['turns', 'Take turns']],
     chosen: dogChosen()?.id ?? 'turns',
     shown: breed.id,
     picture(id, small) {
-      if (id !== 'turns')
-        return dogFace(
-          DOGS.find(d => d.id === id),
-          small ? 38 : 54,
-        );
+      if (id !== 'turns') {
+        const dog = DOGS.find(d => d.id === id);
+        return dogFace(dog, small ? 38 : 54, !unlocked(dog));
+      }
       const i = document.createElement('span');
       i.innerHTML = TURNS;
       return i;
     },
+    locked(id) {
+      const dog = DOGS.find(d => d.id === id);
+      if (!dog || unlocked(dog)) return null;
+      return {
+        badge: [`${progress(dog)} / ${dog.need}`],
+        words: `Bring home ${dog.need === 1 ? 'a herd' : `${dog.need} herds`} to meet this dog. You have ${progress(dog)}.`,
+      };
+    },
+    tell: words => w.hint(words),
     pick(id) {
       if (id === 'turns') {
         chooseDog(null);
@@ -568,7 +578,10 @@ function comeIn(w, o) {
   o.cheer = 1.6;
   const left = herd.length - home;
   if (left) sound.fx('home', [home, o.sp.build ?? o.sp.id]);
-  else sound.fx('finale');
+  else {
+    sound.fx('finale');
+    news = earn('herds', DOGS);
+  }
   const nap = herd.every(q => q.home || q.asleep) && herd.find(q => q.asleep && !q.home);
   w.hint(
     nap
@@ -633,11 +646,13 @@ const scene = {
     );
   },
   start(w) {
+    startCount();
     total = w.small ? 5 : 8;
     breed = dogToday(w.day.seed);
     buildDogPicker(w);
     plantFences(w);
     hold = charge = 0;
+    news = [];
     const put = [{ x: w.W / 2, y: w.H / 2 }];
     herd = rng(w.day.seed * 71)
       .shuffle(HERD)
@@ -733,7 +748,17 @@ const scene = {
           title: "Everyone's in",
           note: 'Good dog.',
           action: 'New herd',
-          done: () => newDay(),
+          done() {
+            const [dog] = news;
+            if (!dog) return newDay();
+            sound.fx('bark', dog.says);
+            showNew(dog, {
+              note: `You have brought home ${dog.need === 1 ? 'a whole herd' : `${dog.need} herds`}.`,
+              paint: tricks(w, dog),
+              play: chooseDog,
+              done: () => newDay(),
+            });
+          },
           paint: tricks(w),
           soft: true,
         });

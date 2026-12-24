@@ -1,6 +1,8 @@
 import { puffy } from './puffy.js';
 import { FISH, drawFish, fitFish, upright } from './fish.js';
 import { TAU, clamp } from './math.js';
+import { SITTERS } from './anglers.js';
+export { ANGLERS } from './anglers.js';
 export { DOGS, TRICKS, drawDog, drawTrick, dogToday, dogChosen, chooseDog, dogFace } from './dogs.js';
 
 const blob = (c, x, y, rx, ry, rot = 0) => {
@@ -138,12 +140,10 @@ export const HERD = [
     len: 54,
   }),
 ];
-/** Fishes from the boat. Not in the book: it is busy. */
-export const ANGLER = { id: 'angler', name: 'Angler', build: 'bear', coat: '#ffffff', shade: '#dfe6f2', face: '#f3f6fb' };
-
 const INK = '#2a2430';
 /* The odd ones out: each drawn from the side, facing right, in the same flat style as the rest. */
 const FLAT = {
+  ...SITTERS,
   capybara({ sp, t, B, S, eye, cheek, leg, layer }) {
     leg(-0.18);
     leg(0.14);
@@ -158,49 +158,6 @@ const FLAT = {
     cheek(0.21, -0.02 + n);
     B(0.19, -0.27 + n, 0.075, 0.07, '#ff9d2e');
     S('#46b05c', 0.026, 0.19, -0.335 + n, 0.22, -0.37 + n, 0.255, -0.36 + n);
-  },
-  /* A polar bear in a rain hat and coat, sitting: only the boat's angler, so it has no legs. */
-  bear({ c, sp, t, L, B, S, eye, cheek, layer }) {
-    const n = Math.sin(t * 1.7) * 0.006,
-      y = -0.2 + n;
-    for (const x of [-0.02, 0.085]) B(x + 0.02, 0.272, 0.055, 0.036, '#4a7fd4');
-    S('#e8b02f', 0.085, 0.08, 0.05, 0.15, 0.06, 0.2, -0.02);
-    layer();
-    c.fillStyle = '#ffc93c';
-    c.beginPath();
-    c.moveTo(-L * 0.08, -L * 0.06);
-    c.bezierCurveTo(-L * 0.17, -L * 0.03, -L * 0.16, L * 0.12, -L * 0.215, L * 0.235);
-    c.quadraticCurveTo(-L * 0.22, L * 0.285, -L * 0.17, L * 0.285);
-    c.lineTo(L * 0.13, L * 0.285);
-    c.quadraticCurveTo(L * 0.18, L * 0.285, L * 0.172, L * 0.235);
-    c.bezierCurveTo(L * 0.13, L * 0.12, L * 0.16, -L * 0.03, L * 0.08, -L * 0.06);
-    c.fill();
-    S('#f0a92a', 0.026, -0.195, 0.24, -0.02, 0.262, 0.155, 0.24);
-    S('#f0a92a', 0.014, 0.075, 0.02, 0.095, 0.23);
-    for (const k of [0.1, 0.175]) B(0.055 + k * 0.1, k, 0.015, 0.015, '#fff6e2');
-    layer();
-    for (const [x, d] of [
-      [-0.15, -0.4],
-      [0.18, 0.4],
-    ]) {
-      B(x, y - 0.13, 0.068, 0.066, sp.coat, d);
-      B(x, y - 0.125, 0.036, 0.035, '#ffc4cf', d);
-    }
-    B(0.02, y, 0.235, 0.19, sp.coat);
-    B(0.1, y + 0.075, 0.078, 0.055, sp.face);
-    B(0.105, y + 0.046, 0.03, 0.021, INK);
-    S(INK, 0.013, 0.068, y + 0.082, 0.088, y + 0.104, 0.105, y + 0.08);
-    S(INK, 0.013, 0.105, y + 0.08, 0.122, y + 0.104, 0.142, y + 0.082);
-    eye(-0.02, y + 0.03, 0.032);
-    eye(0.195, y + 0.03, 0.029);
-    cheek(-0.075, y + 0.085);
-    cheek(0.198, y + 0.088);
-    B(0.015, y - 0.165, 0.115, 0.085, '#ffc93c');
-    B(0.015, y - 0.118, 0.165, 0.034, '#f0a92a');
-    layer();
-    S('#ffc93c', 0.1, -0.085, 0.05, -0.03, 0.125, 0.1, 0.055);
-    S('#f0a92a', 0.1, 0.115, 0.045, 0.125, 0.04);
-    B(0.18, 0.005, 0.05, 0.048, sp.coat);
   },
   pig({ sp, t, B, P, eye, cheek, leg, layer }) {
     leg(-0.17);
@@ -359,7 +316,7 @@ export function snore(c, x, y, beat, size = 1) {
   }
   c.globalAlpha = 1;
 }
-/** One frog hop: `k` runs from 0 to 1 in the air, then on to `LANDED` while it squashes and settles. */
+/** One frog hop: `leap` runs from 0 to 1 in the air, then on to `LANDED` while it squashes and settles. */
 export const LANDED = 1.25;
 /** How far off the ground an animal is: a frog in mid hop, or a bee, which hovers. */
 export const lift = (o, L) =>
