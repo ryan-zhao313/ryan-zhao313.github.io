@@ -198,7 +198,7 @@ const scene = {
     if (shark) glide(w, shark, dt);
     for (const o of ships) sail(w, o, dt);
     if (whale) surface(w, whale, dt);
-    paper.style.transform = `translate(${ships[0].x * w.scale}px, ${(ships[0].y - hop(ships[0])) * w.scale}px) translate(-50%, -60%)`;
+    paper.style.transform = `translate(${ships[0].x * w.scale}px, ${(ships[0].y - hop(ships[0])) * w.scale}px) translate(-50%, -68%)`;
     const crew = [];
     isles.forEach((k, i) => {
       const s = k.R / 170,
@@ -370,7 +370,7 @@ function chart(w) {
   sea = { span, cols, rows, s, at, free };
 }
 const seen = (w, p) => p.x > 60 && p.x < w.W - 60;
-/* The paper boat stays out of the islands' pools, and keeps the badge above it clear of the top bar and the islands' buttons. */
+/* The paper boat stays out of the islands' pools, and keeps its flag clear of the top bar and the islands' buttons. */
 const roomy = (w, p) => {
   if (scenery.matches) return seen(w, p);
   const u = 1 / w.scale;
@@ -534,7 +534,7 @@ function glide(w, o, dt) {
 }
 /* Where it's a way in, the paper boat hops now and then to be noticed, and waits when pointed at. */
 const HOP = 0.55,
-  EVERY = 5;
+  EVERY = 12;
 const hop = o => (o.stays && !scenery.matches && !calm && o.beat < HOP ? Math.sin((o.beat / HOP) * Math.PI) * 26 : 0);
 /** Sails slowly round the page, giving way to any ship ahead. The paper boat is a way in, so it never sails out of sight. */
 function sail(w, o, dt) {
@@ -543,7 +543,7 @@ function sail(w, o, dt) {
   o.t += dt;
   o.wait = (o.wait ?? 0) - dt;
   if (o.stays && !scenery.matches) {
-    const was = o.beat ?? EVERY - 1.5;
+    const was = o.beat ?? EVERY - 3;
     o.beat = was + dt;
     if (was < HOP && o.beat >= HOP) for (const r of [16, 30]) w.splash(o.x, o.y + 14, r);
     if (o.beat > EVERY && !held) o.beat = 0;
@@ -576,7 +576,7 @@ function sail(w, o, dt) {
   c.fill();
   c.save();
   c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5 - hop(o));
-  drawShip(c, o.kind, o.t, L, o.face);
+  drawShip(c, o.kind, o.t, L, o.face, o.stays && !scenery.matches ? (calm ? 0 : Math.sin(o.t * 3.2)) : undefined);
   c.restore();
 }
 const at = P => letters.find(l => Math.hypot(l.hx - P.x, l.hy - P.y) < l.r * 1.2) ?? null;
