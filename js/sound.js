@@ -1,8 +1,10 @@
 import { rng, store } from './math.js';
 import { turn, opening, playBar } from './music.js';
 import { WET, even } from './water.js';
+import { HERD_CALLS, grass } from './calls.js';
 
 const PENTA = [0, 2, 4, 7, 9];
+const MADE = { ...WET, ...HERD_CALLS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
@@ -62,13 +64,13 @@ export class Band {
   }
   /** Leaves or cloth: a few soft grains rather than one long hiss. */
   rustle(t, vol, out, n = 4, f = 1500) { for (let i = 0; i < n; i++) this.hiss(f * (.75 + Math.random() * .5), t + i * .045 + Math.random() * .015, .07, vol * (.6 + Math.random() * .4), out); }
-  /** Works out one more take of a water sound. It takes a few milliseconds, so this is done ahead, one at a time. */
-  prepare(id) { const sr = 22050, d = even(WET[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
+  /** Works out one more take of a sound. It takes a few milliseconds, so this is done ahead, one at a time. */
+  prepare(id) { const sr = 22050, d = even(MADE[id](sr), sr), buf = this.c.createBuffer(1, d.length, sr); buf.copyToChannel(d, 0); (this.takes[id] ??= []).push(buf); }
   /** Plays any take but the last one, so that no two steps in a row are quite the same. */
-  take(id, t, vol, out) {
+  take(id, t, vol, out, vary = 0) {
     if (!this.takes[id]) this.prepare(id);
     const kept = this.takes[id], s = this.c.createBufferSource(), g = this.c.createGain(), [buf] = kept.splice(Math.floor(Math.random() * Math.max(1, kept.length - 1)), 1); kept.push(buf);
-    s.buffer = buf; g.gain.value = vol; s.connect(g).connect(out); s.start(t);
+    s.buffer = buf; s.playbackRate.value = 1 + (Math.random() - .5) * vary; g.gain.value = vol; s.connect(g).connect(out); s.start(t);
   }
   /** A mallet note from the tune's own scale, so effects never clash with the music. */
   note(k, t, vol, out) { this.mallet(this.key + PENTA[k % 5] + 12 * Math.floor(k / 5), t, vol, out); }
@@ -96,22 +98,7 @@ export class Band {
 }
 
 const drip = (b, t, o, big, vol = .15) => { b.glide(300 / big, 760 / big, t, .16, vol, o); b.glide(480 / big, 1050 / big, t + .07, .1, vol / 3, o); b.hiss(900, t, .22 * big, vol * .7, o); };
-/* What each animal says, with a measured trim. `p` nudges the pitch so no two calls are quite the same. */
-export const CALLS = {
-  mayor: [0.29, (b, t, o, p) => { b.throat(215 * p, 265 * p, t, .28, .1, o, 600); b.throat(265 * p, 225 * p, t + .27, .3, .1, o, 600); }],
-  gerald: [0.31, (b, t, o, p) => { b.throat(350 * p, 300 * p, t, .15, .1, o, 1300); b.throat(370 * p, 290 * p, t + .21, .2, .1, o, 1300); }],
-  nope: [0.28, (b, t, o, p) => b.throat(345 * p, 305 * p, t, .5, .1, o, 1200, 22, 11)],
-  cloud: [0.28, (b, t, o, p) => b.throat(275 * p, 240 * p, t, .6, .1, o, 1000, 15, 7.5)],
-  nap: [0.29, (b, t, o, p) => { b.throat(230 * p, 300 * p, t, .25, .1, o, 600); b.throat(300 * p, 180 * p, t + .25, .4, .1, o, 500); }],
-  sprint: [0.67, (b, t, o, p) => { for (const w of [0, .13, .34]) b.wood(300 * p, t + w, .1, o); }],
-  capybara: [0.57, (b, t, o, p) => { for (let i = 0; i < 4; i++) b.glide(420 * p, 520 * p, t + i * .085, .06, .1, o, 'triangle'); }],
-  cow: [0.28, (b, t, o, p) => { b.throat(135 * p, 175 * p, t, .3, .1, o, 520); b.throat(175 * p, 125 * p, t + .29, .5, .1, o, 460); }],
-  penguin: [0.35, (b, t, o, p) => { b.throat(300 * p, 410 * p, t, .11, .1, o, 1200); b.throat(330 * p, 450 * p, t + .15, .15, .1, o, 1200); }],
-  bee: [0.29, (b, t, o, p) => { b.throat(185 * p, 220 * p, t, .28, .1, o, 700, 12, 27); b.throat(220 * p, 175 * p, t + .27, .32, .1, o, 700, 12, 27); }],
-  frog: [0.40, (b, t, o, p) => { for (const [w, n, f] of [[0, 3, 165], [.17, 5, 215]]) for (let i = 0; i < n; i++) b.throat(f * p, f * 1.12 * p, t + w + i * .03, .028, .1, o, 1000); }],
-  hedgehog: [1.16, (b, t, o, p) => { for (const w of [0, .11, .2, .42]) b.hiss(1300 * p, t + w, .05, .1, o); b.glide(620 * p, 760 * p, t + .52, .08, .05, o); }],
-  pig: [0.32, (b, t, o, p) => { b.throat(190 * p, 300 * p, t, .12, .1, o, 900, 14, 32); b.throat(230 * p, 150 * p, t + .15, .18, .1, o, 800, 14, 32); }],
-};
+/* The dog, with a measured trim. `p` nudges the pitch so that no two barks are quite the same. */
 export const BARKS = [
   [.52, (b, t, o, p) => b.woof(t, 410 * p, .19, .1, o)],
   [.46, (b, t, o, p) => { b.woof(t, 430 * p, .15, .1, o); b.woof(t + .25, 395 * p, .18, .1, o); }],
@@ -126,8 +113,8 @@ const say = (b, t, o, [trim, make]) => { const g = b.c.createGain(); g.gain.valu
 export const FX = {
   bird: [0, .7, 0.43, (b, t, o) => { const f = 1350 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) b.glide(f * (1 + i * .05), f * 1.18, t + i * .16, .09, .1, o); }],
   owl: [0, .9, 0.30, (b, t, o) => { b.glide(330, 300, t, .2, .1, o); b.glide(330, 285, t + .32, .4, .1, o); }],
-  voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => say(b, t, o, CALLS[who])],
-  step: [0, .1, .24, (b, t, o) => { const f = 185 + Math.random() * 45; b.glide(f * 1.3, f, t, .09, .1, o); b.hiss(480, t, .07, .05, o); }],
+  voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => b.take(who, t, .0148, o, .1)],
+  step: [0, .1, 1, (b, t, o) => b.take('grass', t, .006, o, .3)],
   tap: [1, .08, 1.36, (b, t, o) => b.wood(430, t, .1, o)],
   hum: [1, .2, 0.56, (b, t, o, k = 0) => b.note(k, t, .1, o)],
   payout: [1, .14, 0.82, (b, t, o, k = 0) => { b.wood(520, t, .05, o); b.note(k, t, .07, o); }],
@@ -151,11 +138,11 @@ export const FX = {
   miss: [2, .5, 0.82, (b, t, o) => { b.note(3, t, .1, o); b.note(1, t + .2, .1, o); }],
   arrive: [2, .4, 1.29, (b, t, o) => { for (let i = 0; i < 3; i++) b.glide(300 + i * 110, 520 + i * 160, t + i * .1, .1, .1, o); }],
   bark: [2, .6, 1, (b, t, o, which) => { if (which === undefined) do which = Math.floor(Math.random() * BARKS.length); while (which === lastBark); lastBark = which; say(b, t, o, BARKS[which]); }],
-  wake: [2, .7, 0.45, (b, t, o) => CALLS.nap[1](b, t, o, 1)],
+  wake: [2, .9, 1, (b, t, o) => b.take('nap', t, .023, o)],
   fling: [2, .34, 1.43, (b, t, o) => { b.glide(280, 560, t, .28, .1, o); b.rustle(t, .03, o, 3); }],
   bite: [3, .45, 0.86, (b, t, o) => { drip(b, t, o, 1.1, .06); b.note(5, t + .04, .1, o); b.note(7, t + .16, .1, o); }],
   catch: [3, .8, 0.71, (b, t, o, fresh) => (fresh ? [0, 2, 4, 5, 7] : [0, 2, 5]).forEach((k, i) => b.note(k, t + i * .1, .1, o))],
-  home: [3, 1.1, 1, (b, t, o, [step, who] = [0, 'cloud']) => { [0, 2, 3].forEach((k, i) => b.note(step % 4 + k, t + i * .1, .08, o)); say(b, t + .4, o, CALLS[who]); }],
+  home: [3, 1.1, 1, (b, t, o, [step, who] = [0, 'cloud']) => { [0, 2, 3].forEach((k, i) => b.note(step % 4 + k, t + i * .1, .08, o)); b.take(who, t + .4, .0148, o, .1); }],
   finale: [4, 1.5, 0.82, (b, t, o) => { [0, 2, 4, 5, 7].forEach((k, i) => b.note(k, t + i * .13, .1, o)); [5, 7, 9].forEach(k => b.note(k, t + .8, .06, o)); }],
 };
 
@@ -178,7 +165,7 @@ export const sound = {
     band.master.gain.value = 0; band.master.gain.setTargetAtTime(1.45, c.currentTime, .5);
     this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed); this.next = c.currentTime + .25;
     setInterval(() => this.play(), 120); this.play();
-    if (this.scene === 'hill') Object.keys(WET).flatMap(id => [id, id, id, id]).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 90));
+    if (this.scene === 'hill') ['grass', ...Object.keys(WET)].flatMap(id => [id, id, id, id]).concat(Object.keys(HERD_CALLS)).forEach((id, i) => setTimeout(() => band.prepare(id), 300 + i * 60));
     const night = this.day.time === 'night'; const bird = () => { if (this.on && !document.hidden && this.day.weather !== 'rain') this.fx(night ? 'owl' : 'bird'); setTimeout(bird, 7000 + Math.random() * 11000); }; setTimeout(bird, 4000);
   },
   play() { const c = this.ctx; if (!this.on || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1; while (this.next < c.currentTime + .9) this.next += this.band.bar(this.scene, this.at++, this.next); },

@@ -210,16 +210,19 @@ export function stage(name, scene) {
     hint(text) { const el = document.getElementById('hint'); if (!el || el.textContent === text) return; el.textContent = text; if (!calm) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); },
   };
 
-  /* Fewer pixels when a computer can't keep up. Remembered, so the next page starts out smooth. */
-  let sharp = store.get('sessionStorage', 'pib-sharp', 1), frames = -30, spent = 0, stale = 1;
+  let sharp = 1, frames = -120, spent = 0, stale = 1, slow = 0, easy = 0, rises = 0, trial = null, settled = false;
   function sharpen() {
     const cw = innerWidth, ch = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (cw * ch))) * sharp, gd = Math.min(dpr, Math.sqrt(1.9e6 / (cw * ch)) * sharp);
     front.width = Math.round(cw * dpr); front.height = Math.round(ch * dpr); back.width = Math.round(cw * gd); back.height = Math.round(ch * gd); world.px = dpr * world.scale; stale = 1;
   }
+  /** Softens the picture only when the page has been slow for a few seconds and it truly helps, and sharpens it again once all is smooth. */
   function keepUp(ms) {
-    if (ms > 400) { frames = -30; spent = 0; return; }
-    if (++frames <= 0) return; spent += ms; if (frames < 40) return; const slow = spent / frames > 24; frames = spent = 0;
-    if (slow && sharp > .5) { sharp = sharp > .75 ? .7 : .5; store.set('sessionStorage', 'pib-sharp', sharp); sharpen(); }
+    if (settled) return; if (ms > 400) { frames = -60; spent = slow = 0; return; }
+    if (++frames <= 0) return; spent += ms; if (frames < 50) return; const mean = spent / frames; frames = spent = 0;
+    const set = to => { sharp = to; slow = easy = 0; frames = -10; sharpen(); };
+    if (trial) { const { was, before } = trial; trial = null; if (mean > before * .85) { settled = true; set(was); return; } }
+    slow = mean > 24 ? slow + 1 : 0; easy = mean < 18 ? easy + 1 : 0;
+    if (slow === 3 && sharp > .5) { trial = { was: sharp, before: mean }; set(sharp > .75 ? .7 : .5); } else if (easy === 5 && sharp < 1 && rises < 2) { rises++; set(sharp < .7 ? .7 : 1); }
   }
   function resize() {
     const cw = innerWidth, ch = innerHeight, oldW = world.W, oldH = world.H;
@@ -322,7 +325,7 @@ export function stage(name, scene) {
     requestAnimationFrame(tick);
     /* Half speed while another app has the focus. */
     const away = !document.hasFocus(); if (away && now - last < 30) return;
-    if (away) frames = -30; else keepUp(now - last); const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+    if (away) { frames = -60; spent = slow = 0; } else keepUp(now - last); const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
     advance(dt);
   }
   function advance(dt) {
