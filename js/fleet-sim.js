@@ -27,7 +27,7 @@ export const roused = f => f.kind === 'walrus' && f.hp * 2 <= f.k.hp;
 
 /** The same animal, sharper the further along the pond is. */
 const seasoned = (k, h) => ({
-  ...k, speed: k.speed * lerp(1, 1.2, h), shot: k.shot * lerp(1, 1.3, h), gap: k.gap.map(g => g * lerp(1.1, .75, h)), off: k.off * lerp(1.1, .5, h),
+  ...k, speed: k.speed * lerp(1, 1.2, h), shot: k.shot * lerp(.65, .85, h), gap: k.gap.map(g => g * lerp(1.1, .75, h)), off: k.off * lerp(1.1, .5, h),
   dodge: k.dodge && k.dodge + .3 * h, lead: lerp(k.lead, 1, h * .8), most: k.most + (h > .5 ? 1 : 0),
 });
 
@@ -77,6 +77,12 @@ export class Battle {
       for (const f of friends) if ((f !== who || t > .3) && dist(f, p) < f.r + 9) return -1;
     }
     return -1;
+  }
+  /** Would a pebble thrown this way, if it missed, come back near the thrower? The margin allows for it moving meanwhile. */
+  returns(o, a, shot) {
+    const p = launch(o, a, shot);
+    for (let t = 0; t < 4; t += .025) { const out = this.skim(p, .025); if (out?.end || out?.crate !== undefined) return false; if (p.skips < SKIPS && dist(o, p) < o.r + 80) return true; }
+    return false;
   }
   clear(a, b) { const n = Math.ceil(dist(a, b) / 12); for (let i = 1; i < n; i++) if (this.stops(lerp(a.x, b.x, i / n), lerp(a.y, b.y, i / n))) return false; return true; }
 
@@ -236,8 +242,10 @@ export class Battle {
     if (f.ready && f.cool <= 0 && this.t > 1.2 && Math.abs(angleTo(f.aim, f.want)) < .05 && this.out(f) + fan <= k.most && this.pebbles.filter(p => !p.mine).length < this.crowd) {
       if (k.dives && f.up <= 0) { f.up = 1.5; f.cool = .38; this.tell('surface', f.x, f.y); }
       else {
-        for (let i = 0; i < fan; i++) this.throwPebble(f, f.aim + (i - (fan - 1) / 2) * .24 + (this.rand() - .5) * 2 * k.off, k.shot);
-        f.cool = lerp(...k.gap, this.rand()); f.ready = false;
+        const angles = Array.from({ length: fan }, (_, i) => f.aim + (i - (fan - 1) / 2) * .24 + (this.rand() - .5) * 2 * k.off); f.ready = false;
+        if (fan > 1 && angles.some(a => this.returns(f, a, k.shot))) return;
+        for (const a of angles) this.throwPebble(f, a, k.shot);
+        f.cool = lerp(...k.gap, this.rand());
       }
     }
     if (k.dives) f.under = clamp(f.under + (f.up > 0 ? -dt * 5 : dt * 2.5));
