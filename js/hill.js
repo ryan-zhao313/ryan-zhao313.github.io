@@ -25,6 +25,7 @@ let herd = [],
   fences = [],
   rails = [],
   hold = 0,
+  rested = { x: 0, y: 0 },
   charge = 0,
   home = 0,
   stones = [],
@@ -317,7 +318,7 @@ const buildDogPicker = w =>
     },
   });
 
-/** The dog runs to the pointer, keeps off the fences and hops over whatever it must cross. Gives back how far it still has to go. */
+/** The dog runs to the pointer, keeps off the fences and hops over whatever it must cross. */
 function moveDog(w, dt) {
   const P = w.pointer;
   let tx = P.seen ? P.x : dog.x,
@@ -358,7 +359,6 @@ function moveDog(w, dt) {
       dog.y += (y / d) * (gap - d) * Math.min(1, dt * 12);
     }
   }
-  return far;
 }
 /** Paws on grass and in the pond, and a shake on the way out. */
 function dogSteps(w, dt) {
@@ -380,11 +380,15 @@ function dogSteps(w, dt) {
     if (wet) w.splash(dog.x, dog.y, 34, 1.4);
   }
 }
-function windUp(w, dt, far) {
-  const P = w.pointer;
-  // A finger steers by staying down, so only standing still winds up a big bark.
-  const was = charge;
-  hold = P.down && far < 60 && home < herd.length ? hold + dt : 0;
+function windUp(w, dt) {
+  const P = w.pointer,
+    was = charge;
+  // A finger steers by staying down, so only keeping it still winds up a big bark. No finger is perfectly still, least of all on a long hold.
+  if (Math.hypot(P.x - rested.x, P.y - rested.y) > (charge ? 45 : 22) / w.scale) {
+    rested = { x: P.x, y: P.y };
+    hold = 0;
+  }
+  hold = P.down && home < herd.length ? hold + dt : 0;
   charge = hold > 0.3 ? Math.min(1, charge + dt / 1.1) : Math.max(0, charge - dt * 3);
   if (Math.floor(was * 5) < Math.floor(charge * 5)) sound.fx('payout', Math.floor(charge * 5));
 }
@@ -714,9 +718,9 @@ const scene = {
     hold = charge = 0;
   },
   update(w, dt) {
-    const far = moveDog(w, dt);
+    moveDog(w, dt);
     dogSteps(w, dt);
-    windUp(w, dt, far);
+    windUp(w, dt);
     const group = middle();
     for (const o of herd) moveAnimal(w, o, dt, group);
     if (home === herd.length) {

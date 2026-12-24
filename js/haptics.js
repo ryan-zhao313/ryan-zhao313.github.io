@@ -7,7 +7,7 @@ const FEEL = {
   payout: 8,
   reel: 10,
   stretch: 8,
-  nibble: 12,
+  nibble: 28,
   skip: 8,
   knock: 14,
   bump: 12,
@@ -20,8 +20,8 @@ const FEEL = {
   bark: 20,
   spook: [14, 40, 14],
   strike: [40, 30, 30, 30, 50],
-  bite: [40, 50, 40, 50, 60],
-  tremble: 22,
+  bite: [90, 30, 120],
+  tremble: 45,
   pull: 12,
   leap: [30, 40, 45],
   catch: [18, 60, 32],
@@ -31,7 +31,7 @@ const FEEL = {
   finale: [18, 60, 18, 60, 40],
 };
 /* The big moments are worth a few ticks in a row on an iPhone. */
-const TIMES = { strike: 4, leap: 3, catch: 3, golden: 5 };
+const TIMES = { bite: 5, tremble: 2, strike: 4, leap: 3, catch: 3, golden: 5 };
 export const coarse = matchMedia('(pointer: coarse)').matches;
 const shakes = coarse && typeof navigator.vibrate === 'function';
 export const iphone =

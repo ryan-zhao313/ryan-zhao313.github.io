@@ -237,7 +237,7 @@ function flying(w, dt) {
     burst(float.x, float.y, 9, 'drop', 0.8);
     sound.fx('splash', 1);
     for (const f of fish) if (Math.hypot(f.x - float.x, f.y - float.y) < 340) f.gaze = 1.3;
-    w.hint("Now wait. Little nibbles don't count.");
+    w.hint(iphone ? 'Rest a finger on the float to feel the bite.' : "Now wait. Little nibbles don't count.");
   }
 }
 function waiting(w, dt) {
@@ -272,7 +272,13 @@ function waiting(w, dt) {
     burst(float.x, float.y, 7, 'bubble');
     sound.fx('bite');
     w.splash(float.x, float.y, 28);
-    w.hint(w.pointer.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.');
+    w.hint(
+      w.pointer.keys
+        ? 'A bite! Hold space to reel it in.'
+        : iphone && w.pointer.down
+          ? 'A bite! Lift, then hold to reel it in.'
+          : 'A bite! Hold to reel it in.',
+    );
   }
 }
 function biting(w, dt) {
@@ -803,6 +809,8 @@ const scene = {
       if (w.t - shown > 1.5) next(w);
       return;
     }
+    // An iPhone can only be felt by a finger on the screen, so one may rest on the float without casting again.
+    if (iphone && mode === 'wait' && Math.hypot(w.pointer.x - float.x, w.pointer.y - float.y) < 48 / w.scale) return;
     if (mode === 'wait' && guest?.near) {
       guest.a += 2.4;
       burst(float.x, float.y, 6, 'drop', 0.7);
