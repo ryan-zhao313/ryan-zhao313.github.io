@@ -18,6 +18,7 @@ import {
 import { buildPicker } from './picker.js';
 import { contact, dim, drawTuft } from './scenery.js';
 import { openCard } from './card.js';
+import { iphone } from './haptics.js';
 
 const dog = { x: 0, y: 0, v: 0, t: 0, step: 0, side: 1, face: 1 },
   pen = { x: 0, y: 0, r: 134, gate: 0, half: 0.5 };
@@ -674,7 +675,7 @@ const scene = {
     dog.x = w.W / 2;
     dog.y = w.floor / 2;
     scatter(w);
-    w.hint(`You're the dog. Walk them through the gap in the wall. ${Tap} to bark, hold still for a big one.`);
+    w.hint(`You're the dog. Walk them through the gap in the wall. ${Tap} to bark${iphone ? '' : ', hold still for a big one'}.`);
   },
   resized(w, kx, ky) {
     plantFences(w);
@@ -720,7 +721,7 @@ const scene = {
   update(w, dt) {
     moveDog(w, dt);
     dogSteps(w, dt);
-    windUp(w, dt);
+    if (!iphone) windUp(w, dt);
     const group = middle();
     for (const o of herd) moveAnimal(w, o, dt, group);
     if (home === herd.length) {

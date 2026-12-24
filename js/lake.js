@@ -25,6 +25,7 @@ let fish = [],
   yaw = -Math.PI / 2,
   tug = 0,
   thrum = 0,
+  grip = { x: 0, y: 0 },
   dive = 0,
   bits = [];
 
@@ -237,7 +238,7 @@ function flying(w, dt) {
     burst(float.x, float.y, 9, 'drop', 0.8);
     sound.fx('splash', 1);
     for (const f of fish) if (Math.hypot(f.x - float.x, f.y - float.y) < 340) f.gaze = 1.3;
-    w.hint(iphone ? 'Rest a finger on the float to feel the bite.' : "Now wait. Little nibbles don't count.");
+    w.hint(iphone ? 'Wiggle a finger on the float to feel the bite.' : "Now wait. Little nibbles don't count.");
   }
 }
 function waiting(w, dt) {
@@ -276,14 +277,30 @@ function waiting(w, dt) {
       w.pointer.keys
         ? 'A bite! Hold space to reel it in.'
         : iphone && w.pointer.down
-          ? 'A bite! Lift, then hold to reel it in.'
+          ? 'A bite! Slide your finger to reel it in.'
           : 'A bite! Hold to reel it in.',
     );
   }
 }
+function strike(w) {
+  mode = 'reel';
+  pulled = 0;
+  guest.hx = undefined;
+  burst(float.x, float.y, 18, 'drop', 1.25);
+  burst(float.x, float.y, 7, 'star', 0.9);
+  w.splash(float.x, float.y, 58);
+  sound.fx('strike');
+  thrum = 0.28;
+  w.splash(float.x, float.y, 34);
+  w.hint(iphone ? 'Keep holding. Wiggle your finger to feel it fight.' : 'Keep holding.');
+}
 function biting(w, dt) {
-  const was = bite;
+  const was = bite,
+    P = w.pointer;
   bite -= dt;
+  // Lifting a finger would cut an iPhone's ticks short, so one already on the float reels by sliding. The bite is felt for a moment first.
+  if (!P.down || bite > 2) grip = { x: P.x, y: P.y };
+  else if (iphone && Math.hypot(P.x - grip.x, P.y - grip.y) > 20 / w.scale) return strike(w);
   dive = Math.min(1, dive + dt * 5);
   if (Math.floor(was * 3.4) > Math.floor(bite * 3.4)) {
     buzz('tremble');
@@ -331,7 +348,7 @@ function reeling(w, dt) {
   // The line thrums in the hand: in bursts, as the fish thrashes, and quicker and harder the nearer it gets.
   if (P.down && (thrum -= dt) < 0 && Math.sin(w.t * 9) > -0.6) {
     thrum = lerp(0.13, 0.055, pulled);
-    buzz('pull', Math.round(lerp(10, 24, pulled)));
+    buzz('pull', Math.round(lerp(15, 28, pulled)));
   }
   if (Math.floor(before * 8) < Math.floor(pulled * 8)) {
     sound.fx('reel', Math.floor(pulled * 8));
@@ -793,16 +810,7 @@ const scene = {
   },
   press(w) {
     if (mode === 'bite') {
-      mode = 'reel';
-      pulled = 0;
-      guest.hx = undefined;
-      burst(float.x, float.y, 18, 'drop', 1.25);
-      burst(float.x, float.y, 7, 'star', 0.9);
-      w.splash(float.x, float.y, 58);
-      sound.fx('strike');
-      thrum = 0.28;
-      w.splash(float.x, float.y, 34);
-      w.hint(iphone ? 'Keep holding. Wiggle your finger to feel it fight.' : 'Keep holding.');
+      strike(w);
       return;
     }
     if (mode === 'show') {

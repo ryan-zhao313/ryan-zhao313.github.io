@@ -20,8 +20,8 @@ const FEEL = {
   bark: 20,
   spook: [14, 40, 14],
   strike: [40, 30, 30, 30, 50],
-  bite: [90, 30, 120],
-  tremble: 45,
+  bite: [110, 25, 110],
+  tremble: [80, 40, 80],
   pull: 12,
   leap: [30, 40, 45],
   catch: [18, 60, 32],
@@ -31,13 +31,14 @@ const FEEL = {
   finale: [18, 60, 18, 60, 40],
 };
 /* The big moments are worth a few ticks in a row on an iPhone. */
-const TIMES = { bite: 5, tremble: 2, strike: 4, leap: 3, catch: 3, golden: 5 };
+const TIMES = { bite: 8, tremble: 7, strike: 4, leap: 3, catch: 3, golden: 5 };
 export const coarse = matchMedia('(pointer: coarse)').matches;
 const shakes = coarse && typeof navigator.vibrate === 'function';
 export const iphone =
   !shakes && coarse && CSS.supports('-webkit-touch-callout', 'none') && 'switch' in HTMLInputElement.prototype;
 /* Safari follows a finger on a switch only once it has been down for a fifth of a second. */
 const HOLD = 250,
+  GAP = 35,
   WIDE = 4000,
   REST = 'position:absolute;inset:0;width:100%;height:100%;';
 let drag = null,
@@ -90,14 +91,16 @@ if (iphone) {
 export function buzz(name, long) {
   const feel = long ?? FEEL[name],
     now = performance.now();
-  if (!feel || document.hidden || now - last < 45) return;
+  if (!feel || document.hidden) return;
   if (shakes) {
+    if (now - last < 45) return;
     last = now;
     navigator.vibrate(feel);
     return;
   }
   if (!iphone) return;
   if (knob && now - touched < 900) {
+    if (now - last < 45) return;
     last = now;
     knob.click();
     owed = (TIMES[name] ?? 1) - 1;
@@ -140,7 +143,7 @@ export function touchPad(canvas) {
     if (!t) return;
     const now = performance.now();
     drag.x = t.clientX;
-    if (owed && now - drag.at >= HOLD && now - last >= 45) {
+    if (owed && now - drag.at >= HOLD && now - last >= GAP) {
       if (now - due < 450) {
         drag.far = !drag.far;
         last = now;
