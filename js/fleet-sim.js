@@ -1,7 +1,7 @@
 /* The rules of Paper Fleet, with nothing about the screen, so a map can also be played without one. */
 import { TAU, clamp, lerp, angleTo } from './math.js';
 
-export const CELL = 40, BOAT = 17, BLAST = 78, MAX_PEBBLES = 3, MAX_URCHINS = 2, SPEED = 130, SHOT = 285, SKIPS = 1, FUSE = 6;
+export const CELL = 40, BOAT = 17, BLAST = 78, MAX_PEBBLES = 3, MAX_URCHINS = 2, SPEED = 130, SHOT = 260, SKIPS = 1, FUSE = 6, APART = 95;
 const LETTER = { d: 'duck', c: 'crab', t: 'tug', s: 'swan', o: 'otter', u: 'diver', w: 'walrus' };
 const FLOW = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };
 /* Seconds between the points at which a pebble's path is looked at. */
@@ -220,13 +220,13 @@ export class Battle {
     }
     if (!came.has(to)) return null; const path = []; for (let i = to; i !== -1; i = came.get(i)) path.unshift(this.mid(i)); return path.slice(1);
   }
-  /** Picks somewhere worth being: the right distance off, with a view when ready to throw and cover when not, away from friends and urchins. */
+  /** Picks somewhere worth being: the right distance off, with a view when ready to throw and cover when not, away from friends, where they are heading, and urchins. */
   choose(f) {
     const T = this.known, { range } = f.k, ready = f.cool < .7; let best = null, most = -1e9;
     for (let n = 0; n < 16; n++) {
       const i = this.index(clamp(f.x + (this.rand() - .5) * 520, 1, this.W - 1), clamp(f.y + (this.rand() - .5) * 420, 1, this.H - 1)), m = this.mid(i); if (this.blocks(m.x, m.y)) continue;
       let s = -Math.abs(dist(m, T) - range) / 70 - dist(m, f) / 260 + (this.clear(m, T) === ready ? 1.5 : 0);
-      for (const o of this.foes) if (o !== f && dist(o, m) < 90) s -= 1.5;
+      for (const o of this.foes) if (o !== f && Math.min(dist(o, m), dist(o.path.at(-1) ?? o, m)) < 110) s -= 2.5;
       for (const u of this.urchins) if (dist(u, m) < 100) s -= 4;
       if (s > most) { most = s; best = i; }
     }
@@ -254,7 +254,7 @@ export class Battle {
       if (this.urchins.filter(u => u.by === f).length < k.urchins && !this.foes.some(o => o !== f && dist(o, f) < 110)) this.layUrchin(f);
     }
   }
-  /** Swerves from trouble, or else follows its path. */
+  /** Swerves from trouble, or else follows its path, keeping apart from friends so they don't block each other's throws. */
   steer(f, speed, dt) {
     const near = this.threats(f, f.k.dodge), mines = this.urchins.some(u => (u.by !== f || u.t > .6) && dist(u, f) < BLAST + 25); let wx = 0, wy = 0;
     if (near.length || mines) { if (!f.swerve || (f.swerve.t -= dt) <= 0) f.swerve = { to: this.escape(f, speed, near), t: .12 }; [wx, wy] = f.swerve.to; }
@@ -262,6 +262,8 @@ export class Battle {
       f.swerve = null; if (f.plan <= 0 || !f.path.length) { this.choose(f); f.plan = .7 + this.rand() * .9; }
       while (f.path.length && dist(f.path[0], f) < 13) f.path.shift();
       if (f.path.length) { const dx = f.path[0].x - f.x, dy = f.path[0].y - f.y, d = Math.hypot(dx, dy); wx = dx / d; wy = dy / d; }
+      for (const o of this.foes) { const d = dist(o, f); if (o !== f && d > 0 && d < APART) { const push = 1.6 * (1 - d / APART) / d; wx += (f.x - o.x) * push; wy += (f.y - o.y) * push; } }
+      const l = Math.hypot(wx, wy); if (l > 1) { wx /= l; wy /= l; }
     }
     this.sail(f, wx, wy, speed, dt);
   }

@@ -103,23 +103,23 @@ export function drawFigure(c, fig, L, face, aim, k = 0) {
   }, { box: [-.66, -.66, .66, .62] });
 }
 
-/* What each one shoots, flying along +x: its outline, its colour, then a few finer strokes. The ones that spin have no front. */
-const star = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 5 : 11.5, a = i * TAU / 10; return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join('') + 'Z';
+/* What each one shoots, all 24 by 16 or 20 across if it spins, flying along +x: its outline, its colour, then a few finer strokes. The ones that spin have no front. */
+const star = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 5.5 : 10.5, a = i * TAU / 10; return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join('') + 'Z';
 const shot = (path, col, fine = '', ink = 'rgba(13,55,66,.45)', spin = 0) => ({ path: new Path2D(path), col, fine: new Path2D(fine), ink, spin });
 const SHOTS = {
-  paper: shot('M13 0L-9 -9L-5 0L-9 9Z', '#ffffff', 'M12 0L-5 0', '#ff6b57'),
-  racer: shot('M13 -2L1 -9L3 -3L-12 -4L-1 9L-2 2Z', '#ffc93c'),
-  pirate: shot('M14 0L8 -6L4 -1.6H2.5V-7H.5V-1.6H-2.5V-6H-4.5V-1.6H-7L-12 -6V6L-7 1.6H-4.5V6H-2.5V1.6H.5V7H2.5V1.6H4L8 6Z', '#ffffff'),
-  sub: shot('M13 0C11 -6 7 -6 2 -6H-6L-12 -9V9L-6 6H2C7 6 11 6 13 0Z', '#ff8fb1', 'M3 -6V6M-4 -6V6', '#c94b76'),
-  dragon: shot('M12 0C10 8 -1 9 -4 5C-7 7 -11 6 -15 7C-11 3 -11 1 -14 0C-11 -1 -11 -3 -15 -7C-11 -6 -7 -7 -4 -5C-1 -9 10 -8 12 0Z', '#ff7a2e', 'M8 0C6 3 1 3 -2 0C1 -3 6 -3 8 0Z', '#ffe08a'),
-  saucer: shot('M4 -12C15 -6 15 6 4 12C8 5 8 -5 4 -12ZM-6 -8C3 -4 3 4 -6 8C-3 3 -3 -3 -6 -8Z', '#6dff9e'),
-  duck: shot('M11 0C11 7 4 9 0 7C-5 5 -8 1 -15 0C-8 -1 -5 -5 0 -7C4 -9 11 -7 11 0Z', '#eafcff', 'M7 -2C6 -4 4 -5 2 -5', '#7fd3ee'),
+  paper: shot('M12 0L-12 -8L-7 0L-12 8Z', '#ffffff', 'M11 0L-7 0', '#ff6b57'),
+  racer: shot('M12 0L2 -8V-3.5H-12L-8 0L-12 3.5H2V8Z', '#ffc93c'),
+  pirate: shot('M-6 -2.5H6C5 -8 12 -8 12 -3C12 -1.5 11 -.5 10.5 0C11 .5 12 1.5 12 3C12 8 5 8 6 2.5H-6C-5 8 -12 8 -12 3C-12 1.5 -11 .5 -10.5 0C-11 -.5 -12 -1.5 -12 -3C-12 -8 -5 -8 -6 -2.5Z', '#ffffff'),
+  sub: shot('M12 0C11 -6 7 -7 2 -7H-6L-12 -8V8L-6 7H2C7 7 11 6 12 0Z', '#ff8fb1', 'M3 -7V7M-5 -7V7', '#c94b76'),
+  dragon: shot('M12 0C10 8 1 9 -4 6L-12 8L-8 3L-12 0L-8 -3L-12 -8L-4 -6C1 -9 10 -8 12 0Z', '#ff7a2e', 'M8 0C6 3 1 3 -2 0C1 -3 6 -3 8 0Z', '#ffe08a'),
+  saucer: shot('M1 -8C15 -8 15 8 1 8C6 4 6 -4 1 -8ZM-12 -8C1 -8 1 8 -12 8C-7 4 -7 -4 -12 -8Z', '#6dff9e'),
+  duck: shot('M12 0C12 7 5 9 1 8C-4 6 -7 1 -12 0C-7 -1 -4 -6 1 -8C5 -9 12 -7 12 0Z', '#eafcff', 'M8 -2C7 -4 5 -5 3 -5', '#7fd3ee'),
   crab: shot(star, '#ffab3d', 'M0 0L7 0M0 0L2 6.5M0 0L-5.5 4M0 0L-5.5 -4M0 0L2 -6.5', '#d9702a', 7),
-  tug: shot('M-10 -6H4L10 -8V8L4 6H-10Z', '#e8a55c', 'M4 -6V6M-6 -2H-2M-3 3H1', '#8a5530'),
-  swan: shot('M15 0C8 -8 -4 -8 -9 -3L-6 -1L-15 0L-6 1L-9 3C-4 8 8 8 15 0Z', '#e6dcff', 'M12 0H-14M4 0L0 -5M4 0L0 5M-2 0L-5 -4M-2 0L-5 4', '#8f6bea'),
-  otter: shot('M-9 0L1 -10L6 -8.5L10 -4L11 0L10 4L6 8.5L1 10Z', '#ff9fb8', 'M-8 0L4 -8M-8 0L9 -3M-8 0L9 3M-8 0L4 8', '#c94b76', 5),
-  diver: shot('M13 0C8 -8 -2 -7 -7 -1L-14 -7V7L-7 1C-2 7 8 8 13 0Z', '#ffd45e', 'M7 -2.5V-1.5M2 -4C4 -1 4 1 2 4', '#a8601a'),
-  walrus: shot('M16 0L4 -7L-11 -5L-7 0L-11 5L4 7Z', '#d9f6ff', 'M16 0L-7 0M4 -7L0 0L4 7', '#5fb5d8'),
+  tug: shot('M-12 -6H5L12 -8V8L5 6H-12Z', '#e8a55c', 'M5 -6V6M-8 -2H-3M-5 3H1', '#8a5530'),
+  swan: shot('M12 0C7 -8 -4 -9 -9 -4L-12 0L-9 4C-4 9 7 8 12 0Z', '#e6dcff', 'M10 0H-11M4 0L0 -5M4 0L0 5M-2 0L-5 -4M-2 0L-5 4', '#8f6bea'),
+  otter: shot('M-10 0L0 -9.5L5.5 -8L9 -4L10 0L9 4L5.5 8L0 9.5Z', '#ff9fb8', 'M-9 0L3 -8M-9 0L8 -3M-9 0L8 3M-9 0L3 8', '#c94b76', 5),
+  diver: shot('M12 0C7 -9 -2 -8 -6 -2L-12 -8V8L-6 2C-2 8 7 9 12 0Z', '#ffd45e', 'M7 -2.5V-1.5M2 -4C4 -1 4 1 2 4', '#a8601a'),
+  walrus: shot('M12 0L3 -7L-12 -6L-8 0L-12 6L3 7Z', '#d9f6ff', 'M12 0L-8 0M3 -7L0 0L3 7', '#5fb5d8'),
 };
 /** Any boat or animal, looking where it aims. */
 export function drawBoat(c, o, t, pal, dt) {
@@ -207,9 +207,9 @@ export function drawReeds(c, b, t) {
   });
 }
 export function drawPebble(c, p, pal, t) {
-  const a = Math.atan2(p.vy, p.vx), q = SHOTS[p.by.boat?.id ?? p.by.kind]; blob(c, pal.shade, p.x + 2, p.y + 8, 7, 3);
-  c.globalAlpha = .4; line(c, pal.foam, 3, [p.x - Math.cos(a) * 24, p.y - Math.sin(a) * 24], [p.x - Math.cos(a) * 14, p.y - Math.sin(a) * 14]); c.globalAlpha = 1;
-  c.save(); c.translate(p.x, p.y); c.rotate(q.spin ? t * q.spin : a); c.scale(.78, .78); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#0d3742'; c.lineWidth = 4; c.stroke(q.path); c.fillStyle = q.col; c.fill(q.path); c.strokeStyle = q.ink; c.lineWidth = 1.5; c.stroke(q.fine); c.restore();
+  const a = Math.atan2(p.vy, p.vx), q = SHOTS[p.by.boat?.id ?? p.by.kind]; blob(c, pal.shade, p.x + 2, p.y + 7, 5.5, 2.4);
+  c.globalAlpha = .4; line(c, pal.foam, 2.5, [p.x - Math.cos(a) * 19, p.y - Math.sin(a) * 19], [p.x - Math.cos(a) * 11, p.y - Math.sin(a) * 11]); c.globalAlpha = 1;
+  c.save(); c.translate(p.x, p.y); c.rotate(q.spin ? t * q.spin : a); c.scale(.62, .62); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#0d3742'; c.lineWidth = 4; c.stroke(q.path); c.fillStyle = q.col; c.fill(q.path); c.strokeStyle = q.ink; c.lineWidth = 1.5; c.stroke(q.fine); c.restore();
 }
 export function drawUrchin(c, u, t) {
   const soon = clamp((u.t - FUSE + 2.5) / 2.5), throb = 1 + Math.sin(t * (4 + soon * 22)) * (.05 + soon * .12), col = u.mine ? '#4b3b8f' : '#a32f52';
