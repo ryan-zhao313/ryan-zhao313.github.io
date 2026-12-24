@@ -1,5 +1,6 @@
 import { TAU, clamp, lerp, smooth, angleTo, rng, store } from './math.js';
 import { sound } from './sound.js';
+import { touchPad, ticks } from './haptics.js';
 import { drawTree } from './scenery.js';
 import { buildCursorPicker } from './cursor.js';
 export { TAU, clamp, lerp, smooth, angleTo, rng, sound };
@@ -195,7 +196,7 @@ export function stage(name, scene) {
   const pal = PALETTES[day.time];
   document.documentElement.dataset.time = day.time;
   const back = document.getElementById('ground'), front = document.getElementById('play');
-  const ctx = front.getContext('2d');
+  const ctx = front.getContext('2d'), pad = touchPad(front);
   const ground = new Ground(back, pal, day);
   const r = rng(day.seed * 31 + name.length * 977);
   let rings = [];
@@ -259,18 +260,18 @@ export function stage(name, scene) {
 
   const P = world.pointer;
   const place = e => { const x = e.clientX / world.scale, y = e.clientY / world.scale; P.vx += x - P.x; P.vy += y - P.y; P.x = x; P.y = y; P.keys = false; };
-  front.addEventListener('pointerdown', e => {
+  pad.addEventListener('pointerdown', e => {
     if (e.button || !e.isPrimary) return;
-    e.preventDefault(); document.body.classList.remove('keys'); front.focus({ preventScroll: true });
+    if (pad === front) e.preventDefault(); document.body.classList.remove('keys'); front.focus({ preventScroll: true });
     if (!P.seen || e.pointerType !== 'mouse') { P.x = e.clientX / world.scale; P.y = e.clientY / world.scale; }
     place(e); P.vx = P.vy = 0; P.down = P.seen = true;
-    try { front.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    try { if (pad === front) front.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     scene.press?.(world);
   });
   on(window, 'pointermove', e => { if (e.isPrimary) { place(e); if (!P.seen) { P.vx = P.vy = 0; } P.seen = true; } });
   const lift = () => { if (P.down) { P.down = false; scene.release?.(world); } };
   for (const e of ['pointerup', 'pointercancel']) on(window, e, o => { if (o.isPrimary) lift(); });
-  front.addEventListener('contextmenu', e => e.preventDefault());
+  pad.addEventListener('contextmenu', e => e.preventDefault());
 
   const held = new Set(), ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   on(window, 'keydown', e => {
@@ -414,8 +415,9 @@ const SPEAKER = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" str
 const WAVES = '<path d="M15.200 9.200a4 4 0 0 1 0 5.600M18 6.400a8 8 0 0 1 0 11.200"/></svg>', CROSS = '<path d="M15.700 9.500l5 5M20.700 9.500l-5 5"/></svg>';
 export function soundButton() {
   const s = document.createElement('button'); s.type = 'button'; s.className = 'round'; s.setAttribute('aria-label', 'Sound');
-  const label = () => { s.innerHTML = SPEAKER + (sound.on ? WAVES : CROSS); s.title = sound.on ? 'Turn sound off' : 'Turn sound on'; s.setAttribute('aria-pressed', sound.on); };
-  s.addEventListener('click', e => { sound.toggle(); label(); if (e.detail) s.blur(); }); label(); return s;
+  const icon = document.createElement('span'); s.append(icon);
+  const label = () => { icon.innerHTML = SPEAKER + (sound.on ? WAVES : CROSS); s.title = sound.on ? 'Turn sound off' : 'Turn sound on'; s.setAttribute('aria-pressed', sound.on); };
+  s.addEventListener('click', e => { sound.toggle(); label(); if (e.detail) s.blur(); }); label(); return ticks(s);
 }
 function buildControls(name, day, scene) {
   buildNav(name);
@@ -423,7 +425,7 @@ function buildControls(name, day, scene) {
   if (!box) return;
   const d = document.createElement('button'); d.type = 'button'; d.textContent = scene.again ?? 'New day';
   d.addEventListener('click', () => newDay(scene.time));
-  box.append(soundButton(), d); buildCursorPicker(box, life.signal);
+  box.append(soundButton(), ticks(d)); buildCursorPicker(box, life.signal);
   const words = document.getElementById('weather');
   if (words) { const [when, ...rest] = (scene.words ?? day.words).split(','), more = document.createElement('span'); more.textContent = `,${rest.join(',')}`; words.append(when, more); }
 }

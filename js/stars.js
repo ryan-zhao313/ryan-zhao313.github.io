@@ -1,4 +1,5 @@
 import { stage, clamp, lerp, TAU, sound, book, rng, smooth } from './core.js';
+import { buzz } from './haptics.js';
 import { SHAPES, starDot } from './creatures.js';
 
 let shape, gaps = [], stars = [], held = null, done = 0, order = [], round = 0, sky = [], sparks = [], drifting = [], flash = 0, SIZE = 300, box = {};
@@ -24,13 +25,14 @@ const scene = {
   resized(w, kx, ky) { layout(w); gaps.forEach(g => Object.assign(g, gapAt(g.p))); for (const s of stars) if (s.set) { s.x = s.set.x; s.y = s.set.y; } else { s.x *= kx; s.y *= ky; } held = null; },
   press(w) {
     const P = w.pointer; let best = null, bd = 62; for (const s of stars) if (!s.set && s.born >= 0) { const d = Math.hypot(s.x - P.x, s.y - P.y); if (d < bd) { bd = d; best = s; } }
-    if (best) { held = best; held.ox = P.x; held.oy = P.y; best.vx = best.vy = 0; sound.fx('grab'); } else { w.splash(P.x, P.y, 20, 1.3); sound.fx('splash'); }
+    if (best) { held = best; held.ox = P.x; held.oy = P.y; held.pull = 0; best.vx = best.vy = 0; sound.fx('grab'); } else { w.splash(P.x, P.y, 20, 1.3); sound.fx('splash'); }
   },
   release(w) {
     if (!held) return; const P = w.pointer, dx = held.ox - P.x, dy = held.oy - P.y, d = Math.hypot(dx, dy);
     if (d > 12) { const v = Math.min(d, 190) * 6.1; held.vx = dx / d * v; held.vy = dy / d * v; held.hop = 0; sound.fx('fling'); w.splash(held.x, held.y, 20, 1.6); } held = null;
   },
   update(w, dt) {
+    if (held) { const pull = Math.floor(Math.min(190, Math.hypot(held.ox - w.pointer.x, held.oy - w.pointer.y)) / 27); if (pull !== held.pull) { held.pull = pull; buzz('stretch'); } }
     for (const s of stars) {
       if (s.born < 0) { s.born += dt; if (s.born >= 0) { w.splash(s.x, s.y, 20, 1.9); sound.fx('twinkle'); } continue; }
       if (s.set) { s.x = lerp(s.x, s.set.x, Math.min(1, dt * 9)); s.y = lerp(s.y, s.set.y, Math.min(1, dt * 9)); continue; }
