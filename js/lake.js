@@ -182,7 +182,7 @@ const scene = {
 function bobber(c, x, y, k = 1) { const r = 10 * k; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = '#ff4d4f'; c.beginPath(); c.arc(x, y, r, Math.PI, TAU); c.fill(); c.fillStyle = '#2a2140'; c.beginPath(); c.arc(x, y - r, 2.4, 0, TAU); c.fill(); }
 function ring(c, x, y, r, k) { c.lineCap = 'round'; c.lineWidth = 11; c.strokeStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.strokeStyle = '#ffd034'; c.beginPath(); c.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * clamp(k, .015)); c.stroke(); }
 /** A slow roll with a little drift, like a boat at rest. */
-const sway = t => calm ? { x: 0, y: 0, a: 0 } : { x: Math.sin(t * .55) * 3, y: Math.sin(t * 1.1) * 2.2, a: Math.sin(t * .8) * .032 };
+const sway = t => ({ x: Math.sin(t * .55) * 3, y: Math.sin(t * 1.1) * 2.2, a: Math.sin(t * .8) * .032 });
 function drawBoat(w, back, rod) {
   const c = w.ctx, s = sway(w.t), oval = (p, x, y, rx, ry, col) => { p.fillStyle = col; p.beginPath(); p.ellipse(x, y, rx, ry, 0, 0, TAU); p.fill(); };
   oval(c, boat.x + 6, boat.y + 20, 98, 24, w.pal.shade);

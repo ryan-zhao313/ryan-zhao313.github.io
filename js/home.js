@@ -1,10 +1,10 @@
-import { stage, clamp, lerp, TAU, sound, rng, calm } from './core.js';
+import { stage, clamp, lerp, angleTo, TAU, sound, rng, calm } from './core.js';
 import { contact, dim } from './scenery.js';
 import { SHIP_KINDS, drawShip } from './ships.js';
 import { FISH, HERD, drawFish, upright, drawBeast, drawDog, pace, starDot } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
-let letters = [], isles = [], links = [], hot = -1, over = null, ships = [];
+let letters = [], isles = [], links = [], hot = -1, over = null, ships = [], sea = null;
 
 const scene = {
   sorts: true, trees: 16,
@@ -35,9 +35,9 @@ const scene = {
   start(w) {
     links = [...document.querySelectorAll('#isles a')]; links.forEach((a, i) => { const on = () => { hot = i; sound.fx('hum', i * 2); }, off = () => { if (hot === i) hot = -1; }; a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off); a.addEventListener('focus', on); a.addEventListener('blur', off); });
     const r = rng(w.day.seed); w.cast = { fish: r.shuffle(FISH.filter(f => f.size[1] < 85)).slice(0, 3), herd: r.shuffle(HERD).slice(0, 4), roam: Array.from({ length: 5 }, () => ({ sp: r.pick(FISH), x: r() * w.W, y: r() * w.H, a: r() * TAU, t: r() * 9, seed: r.int(0, 999) })) };
-    scene.layout(w); ships = []; for (const kind of r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3)) ships.push({ kind, t: r() * 9, v: 0, face: 1, side: 1, ...berth(w) });
+    scene.layout(w); chart(w); ships = []; for (const kind of r.shuffle(Array.from({ length: SHIP_KINDS }, (_, i) => i)).slice(0, w.tall ? 2 : 3)) ships.push({ kind, t: r() * 9, v: 0, a: r() < .5 ? 0 : Math.PI, face: 1, side: 1, ...berth(w) });
   },
-  resized(w) { scene.layout(w); for (const o of ships) Object.assign(o, berth(w, o), { to: null }); },
+  resized(w) { scene.layout(w); chart(w); for (const o of ships) Object.assign(o, berth(w), { way: null }); },
   press(w) {
     const P = w.pointer, l = at(P); if (l) { poke(l, 1.25); sound.fx('note', letters.indexOf(l)); } else { w.splash(P.x, P.y, 30); sound.fx('splash'); }
   },
@@ -83,18 +83,36 @@ const scene = {
 };
 /* Far enough past the edge that a fish is out of sight before it comes back round. */
 const wrap = (v, size) => (v + 80 + size + 160) % (size + 160) - 80;
-/* Open water, away from the islands, their buttons and the title. */
-const open = (w, x, y) => x > 60 && x < w.W - 60 && y > 100 && y < w.H - 50 && (x < w.W - 90 / w.scale - 60 || y < w.H - 80 / w.scale - 40) && [-48, 0, 48].every(d => w.landAt(x + d, y) < -.36) && isles.every(k => Math.abs(x - k.x) > 150 || Math.abs(y - k.y - k.R) > 55) && letters.every(l => Math.hypot(l.hx - x, l.hy - y) > l.r + 62);
-/** Clear of every other ship, and of where each one is heading. */
-const alone = (o, x, y) => ships.every(q => q === o || [q, q.to ?? q].every(p => Math.hypot(p.x - x, p.y - y) > 120));
-function berth(w, o) { let x, y, i = 0; do { x = Math.random() * w.W; y = Math.random() * w.H; } while (++i < 3000 && !(open(w, x, y) && alone(o, x, y))); return { x, y }; }
-/** Drifts in a straight line to one clear spot after another, resting in between. */
+/* Open water, away from the islands, their buttons and the title. It runs on past both sides of the screen. */
+const open = (w, x, y) => y > 100 && y < w.H - 45 && (x < w.W - 90 / w.scale - 60 || y < w.H - 80 / w.scale - 40) && [-40, 0, 40].every(d => w.landAt(x + d, y) < -.3) && isles.every(k => Math.abs(x - k.x) > 140 || Math.abs(y - k.y - k.R) > 52) && letters.every(l => Math.hypot(l.hx - x, l.hy - y) > l.r + 50);
+const OUT = 70, STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** A grid of the open water. Its left and right edges join up, so a ship that leaves one side comes back on the other. */
+function chart(w) {
+  const span = w.W + OUT * 2, cols = Math.round(span / 34), rows = Math.floor(w.H / 34), s = span / cols, at = i => ({ x: (i % cols + .5) * s - OUT, y: (Math.floor(i / cols) + .5) * 34 }), free = Array.from({ length: cols * rows }, (_, i) => { const p = at(i); return open(w, p.x, p.y); });
+  sea = { span, cols, rows, s, at, free };
+}
+const seen = (w, p) => p.x > 60 && p.x < w.W - 60;
+const across = d => d - Math.round(d / sea.span) * sea.span;
+const gap = (p, q) => Math.hypot(across(p.x - q.x), p.y - q.y);
+function berth(w) { const spots = sea.free.flatMap((ok, i) => ok ? [sea.at(i)] : []).filter(p => seen(w, p)), clear = spots.filter(p => ships.every(q => gap(p, q) > 150)), list = clear.length ? clear : spots; return list[Math.floor(Math.random() * list.length)] ?? { x: -OUT, y: w.H / 2 }; }
+/** The way to somewhere far off, round the islands and the other ships. */
+function route(w, o) {
+  const { cols, rows, at, free } = sea, others = ships.filter(q => q !== o), start = free.reduce((best, ok, i) => ok && (best < 0 || gap(at(i), o) < gap(at(best), o)) ? i : best, -1); if (start < 0) return [];
+  const clear = i => free[i] && others.every(q => { const d = gap(at(i), q); return d > 125 || d > gap(o, q) + 8; }), from = new Map([[start, -1]]), queue = [start];
+  for (let n = 0; n < queue.length; n++) { const i = queue[n], c = i % cols, r = Math.floor(i / cols); for (const [dx, dy] of STEPS) { const j = (c + dx + cols) % cols + (r + dy) * cols; if (r + dy < 0 || r + dy >= rows || from.has(j) || !clear(j) || (dx && dy && !(clear((c + dx + cols) % cols + r * cols) && clear(c + (r + dy) * cols)))) continue; from.set(j, i); queue.push(j); } }
+  const far = queue.slice(queue.length >> 1).filter(i => seen(w, at(i))); let i = far[Math.floor(Math.random() * far.length)] ?? queue.at(-1); const way = []; for (; i !== -1; i = from.get(i)) way.unshift(at(i)); return way.slice(1);
+}
+/** Sails slowly round the page, giving way to any ship ahead. */
 function sail(w, o, dt) {
-  const c = w.ctx; o.t += dt; o.rest = (o.rest ?? Math.random() * 3) - dt;
-  if (!o.to && o.rest < 0 && !calm) { const x = Math.random() * w.W, y = o.y + (Math.random() - .5) * 260, n = 12; if (Math.abs(x - o.x) > 90 && Array.from({ length: n }, (_, i) => (i + 1) / n).every(k => open(w, lerp(o.x, x, k), lerp(o.y, y, k)) && alone(o, lerp(o.x, x, k), lerp(o.y, y, k)))) o.to = { x, y }; }
-  const dx = o.to ? o.to.x - o.x : 0, dy = o.to ? o.to.y - o.y : 0, d = Math.hypot(dx, dy); o.v = lerp(o.v, o.to ? Math.min(24, d * .8 + 2) : 0, Math.min(1, dt));
-  if (o.to) { o.x += dx / d * o.v * dt; o.y += dy / d * o.v * dt; o.side = Math.sign(dx) || 1; if (d < 4) { o.to = null; o.rest = 2 + Math.random() * 5; } if (Math.random() < dt * o.v * .05) w.splash(o.x - o.side * 30, o.y + 14, 10); }
-  o.face = lerp(o.face, o.side, Math.min(1, dt * 4)); const L = w.tall ? 62 : 78;
+  const c = w.ctx, L = w.tall ? 62 : 78; o.t += dt; o.wait = (o.wait ?? 0) - dt;
+  const ahead = ships.some(q => q !== o && gap(o, q) < 135 && across(q.x - o.x) * Math.cos(o.a) + (q.y - o.y) * Math.sin(o.a) > 0);
+  if ((!o.way?.length || ahead) && o.wait < 0) { o.way = route(w, o); o.wait = 2; }
+  while (o.way?.length && gap(o, o.way[0]) < 44) o.way.shift();
+  const to = o.way?.[0]; o.v = lerp(o.v, to ? ahead ? 12 : 24 : 0, Math.min(1, dt * .8));
+  if (to) { const want = Math.atan2(to.y - o.y, across(to.x - o.x)); o.a += clamp(angleTo(o.a, want), -1, 1) * dt * 1.6; }
+  o.x += Math.cos(o.a) * o.v * dt; o.y += Math.sin(o.a) * o.v * dt; if (o.x < -OUT) o.x += sea.span; else if (o.x > w.W + OUT) o.x -= sea.span;
+  if (Math.abs(Math.cos(o.a)) > .35) o.side = Math.sign(Math.cos(o.a)); if (Math.random() < dt * o.v * .05) w.splash(o.x - o.side * 30, o.y + 14, 10);
+  o.face = lerp(o.face, o.side, Math.min(1, dt * 4));
   c.fillStyle = w.pal.shade; c.beginPath(); c.ellipse(o.x + 3, o.y + L * .2, L * .44, L * .07, 0, 0, TAU); c.fill(); c.save(); c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5); drawShip(c, o.kind, o.t, L, o.face); c.restore();
 }
 const at = P => letters.find(l => Math.hypot(l.hx - P.x, l.hy - P.y) < l.r * 1.2) ?? null;
