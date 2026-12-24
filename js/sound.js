@@ -1,12 +1,12 @@
 import { rng, store } from './math.js';
 import { turn, opening, playBar } from './music.js';
-import { WET, even } from './water.js';
+import { WET, spout, even } from './water.js';
 import { buzz, coarse } from './haptics.js';
 import { HERD_CALLS, DOG_BARKS, grass } from './calls.js';
 
 const THROUGH = 1.3;
 const PENTA = [0, 2, 4, 7, 9];
-const MADE = { ...WET, ...HERD_CALLS, ...DOG_BARKS, grass };
+const MADE = { ...WET, spout, ...HERD_CALLS, ...DOG_BARKS, grass };
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 /** The instruments on any audio context, so the same code can be rendered offline to check levels. */
@@ -370,6 +370,7 @@ const FX = {
     },
   ],
   paddle: [0, 0.3, 1, (b, t, o) => b.take('paddle', t, 0.0125, o)],
+  spout: [0, 2.1, 1, (b, t, o) => b.take('spout', t, 0.0085, o, 0.12)],
   wade: [1, 0.2, 1, (b, t, o) => b.take('wade', t, 0.008, o)],
   shake: [1, 0.7, 1, (b, t, o) => b.take('shake', t, 0.013, o)],
   skip: [1, 0.1, 1, (b, t, o) => b.glide(520, 760, t, 0.07, 0.1, o)],
@@ -656,6 +657,7 @@ export const sound = {
     band.newTune();
     this.at = store.get('sessionStorage', 'pib-bars', {})?.[this.scene] ?? opening(this.scene, this.day.seed);
     this.next = c.currentTime + 0.25;
+    if (this.scene === 'home' && !band.takes.spout) setTimeout(() => band.prepare('spout'), 900);
     if (this.scene === 'hill' && !band.takes.grass)
       ['grass', ...Object.keys(WET)]
         .flatMap(id => [id, id, id, id])

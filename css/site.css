@@ -30,7 +30,7 @@ html { cursor: url(../cursors/wand.svg) 6 6, auto; } html:active { cursor: url(.
 [data-cursor=strawberry] { cursor: url(../cursors/strawberry.svg) 6 6, auto; } [data-cursor=strawberry]:active { cursor: url(../cursors/strawberry-press.svg) 6 6, auto; }
 [data-cursor=leaf] { cursor: url(../cursors/leaf.svg) 5 5, auto; } [data-cursor=leaf]:active { cursor: url(../cursors/leaf-press.svg) 5 5, auto; }
 a, button { cursor: inherit; }
-#ground, #play { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#ground, #play { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 /* The invisible switches that let an iPhone tick. */
 .pad { position: absolute; inset: 0; overflow: hidden; touch-action: pinch-zoom; -webkit-touch-callout: none; }
 .tick { -webkit-appearance: none; appearance: none; margin: 0; padding: 0; border: 0; opacity: 0; touch-action: pinch-zoom; }

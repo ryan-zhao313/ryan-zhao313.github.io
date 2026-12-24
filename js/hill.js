@@ -142,14 +142,14 @@ const onGrass = (w, x, y) => w.landAt(x, y) > 0.17 && Math.hypot(x - pen.x, y - 
 /** None on some days, up to three on others, always with room to walk round. */
 function plantFences(w) {
   const r = rng(w.day.seed * 97),
-    many = w.tall ? r.int(0, 1) : r.pick([0, 0, 1, 2, 2, 3, 3]);
+    many = w.small ? r.int(0, 1) : r.pick([0, 0, 1, 2, 2, 3, 3]);
   fences = [];
   for (let i = 0; i < 400 && fences.length < many; i++) {
     const h = {
         x: r.range(0.16, 0.84) * w.W,
         y: r.range(0.24, 0.82) * w.floor,
         a: r.pick([0, Math.PI / 2]),
-        half: w.tall ? 30 : r.pick([30, 45]),
+        half: w.small ? 30 : r.pick([30, 45]),
       },
       ux = Math.cos(h.a),
       uy = Math.sin(h.a);
@@ -180,6 +180,17 @@ function plantFences(w) {
     if (clear) fences.push(h);
   }
   cutRails();
+}
+/** The wall, and the flowers and grass around it. */
+function scatter(w) {
+  const r = buildWall(w);
+  flowers = Array.from({ length: 26 }, () => ({
+    x: r() * w.W,
+    y: r() * w.H,
+    s: r.range(4, 6),
+    c: r.pick(['#ffffff', '#ffe066', '#ff9db5']),
+  })).filter(f => onGrass(w, f.x, f.y));
+  tufts = Array.from({ length: 34 }, () => ({ x: r() * w.W, y: r() * w.H, s: r.range(9, 14) })).filter(f => onGrass(w, f.x, f.y));
 }
 /** What each one does when a big bark goes off, and for how long. The first two stay put for it. */
 const ACTS = {
@@ -594,16 +605,17 @@ const scene = {
   treeAt: (x, y, w) => (Math.min(x, w.W - x) < 62 || y < 96 || y > w.H - 8) && Math.hypot(x - pen.x, y - pen.y) > pen.r + 90,
   shape(w, r) {
     const side = r() < 0.5 ? 0.2 : 0.8,
-      low = r() < 0.5;
-    pen.r = w.tall ? 110 : clamp(w.H * 0.22, 142, 168);
+      low = r() < 0.5,
+      mid = r.range(0.4, 0.6);
+    pen.r = w.small ? 110 : w.tall ? clamp(w.W * 0.2, 110, 168) : clamp(w.H * 0.22, 142, 168);
     pen.x = w.tall ? w.W * 0.5 : w.W * side;
-    pen.y = w.tall ? (low ? w.floor - pen.r - 30 : pen.r + 116) : w.H * r.range(0.4, 0.6);
+    pen.y = w.tall ? (low ? w.floor - pen.r - 30 : pen.r + 116) : w.H * mid;
     pen.gate = Math.atan2(w.H / 2 - pen.y, w.W / 2 - pen.x) + r.range(-0.25, 0.25);
     const px = w.tall ? r.range(0.3, 0.7) : 1 - side + (side > 0.5 ? r.range(0.05, 0.2) : -r.range(0.05, 0.2));
     w.pond = r() < 0.6 && {
       x: px * w.W,
       y: (w.tall ? (low ? 0.26 : 0.8) : r.range(0.24, 0.76)) * w.floor,
-      r: w.tall ? r.range(60, 90) : r.range(70, 125),
+      r: w.tall ? r.range(60, w.small ? 90 : 105) : r.range(70, 125),
       k: r.range(0.7, 1.4),
     };
   },
@@ -616,7 +628,7 @@ const scene = {
     );
   },
   start(w) {
-    total = w.tall ? 5 : 8;
+    total = w.small ? 5 : 8;
     breed = dogToday(w.day.seed);
     buildDogPicker(w);
     plantFences(w);
@@ -657,25 +669,14 @@ const scene = {
       });
     dog.x = w.W / 2;
     dog.y = w.floor / 2;
-    const r = buildWall(w);
-    flowers = Array.from({ length: 26 }, () => ({
-      x: r() * w.W,
-      y: r() * w.H,
-      s: r.range(4, 6),
-      c: r.pick(['#ffffff', '#ffe066', '#ff9db5']),
-    })).filter(f => onGrass(w, f.x, f.y));
-    tufts = Array.from({ length: 34 }, () => ({ x: r() * w.W, y: r() * w.H, s: r.range(9, 14) })).filter(f =>
-      onGrass(w, f.x, f.y),
-    );
+    scatter(w);
     w.hint(`You're the dog. Walk them through the gap in the wall. ${Tap} to bark, hold still for a big one.`);
   },
   resized(w, kx, ky) {
-    buildWall(w);
-    for (const o of [dog, ...fences, ...flowers, ...tufts]) {
-      o.x *= kx;
-      o.y *= ky;
-    }
-    cutRails();
+    plantFences(w);
+    scatter(w);
+    dog.x *= kx;
+    dog.y *= ky;
     for (const o of herd) {
       if (o.home) {
         const s = slot(o.place);
@@ -687,6 +688,23 @@ const scene = {
         o.y *= ky;
       }
     }
+    /* The pen, the pond and the fences have moved, and may be right where somebody stands. */
+    const fits = (x, y, o) =>
+      onGrass(w, x, y) &&
+      !(nearFence(x, y)?.d < 50) &&
+      Math.hypot(x - pen.x, y - pen.y) > pen.r + 70 &&
+      x > 60 &&
+      x < w.W - 60 &&
+      y > 120 &&
+      y < w.floor - 30 &&
+      herd.every(q => q === o || Math.hypot(q.x - x, q.y - y) > 60);
+    for (const o of herd)
+      if (!o.home && !fits(o.x, o.y, o))
+        Object.assign(
+          o,
+          w.spot(0.17, 1, (x, y) => fits(x, y, o)),
+          { vx: 0, vy: 0 },
+        );
   },
   press(w) {
     bark(w, 0);

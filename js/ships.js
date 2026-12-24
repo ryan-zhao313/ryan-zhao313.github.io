@@ -36,7 +36,7 @@ const SHIPS = [
   c => {
     c.fillStyle = '#2f3a63';
     c.fillRect(-0.21, -0.34, 0.13, 0.3);
-    c.fillStyle = '#ff6b57';
+    c.fillStyle = '#ffc93c';
     c.fillRect(-0.21, -0.27, 0.13, 0.24);
     c.fillStyle = '#fff6e2';
     c.beginPath();
@@ -46,7 +46,9 @@ const SHIPS = [
     c.beginPath();
     c.roundRect(0.08, -0.14, 0.13, 0.09, 0.03);
     c.fill();
-    hull(c, '#2f86ee', -0.42, 0.47, -0.01);
+    hull(c, '#e8483f', -0.42, 0.47, -0.01);
+    c.fillStyle = '#fff6e2';
+    c.fillRect(-0.4, 0.035, 0.85, 0.035);
   },
   c => {
     c.fillStyle = '#a9713f';
