@@ -266,18 +266,7 @@ class Ground {
         gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.uniform1i(this.u.uLand, 0);
-      const p = this.pal;
-      for (const [k, v] of [
-        ['deep', p.deep],
-        ['mid', p.mid],
-        ['shallow', p.shallow],
-        ['foam', p.foam],
-        ['sand', p.sand],
-        ['soil', p.soil],
-        ['gA', p.a],
-        ['gB', p.b],
-      ])
-        gl.uniform3fv(this.u[k], hex(v));
+      this.colour();
       gl.uniform1f(this.u.uSeed, (this.day.seed % 97) * 0.37);
       gl.uniform1f(this.u.uMist, this.day.weather === 'mist' ? 1 : 0);
     };
@@ -291,6 +280,16 @@ class Ground {
       this.lost = false;
       if (this.map) this.setMap(this.map, this.w, this.h, this.W, this.H);
     });
+  }
+  colour() {
+    const { a: gA, b: gB, deep, mid, shallow, foam, sand, soil } = this.pal;
+    for (const [k, v] of Object.entries({ deep, mid, shallow, foam, sand, soil, gA, gB })) this.gl.uniform3fv(this.u[k], hex(v));
+  }
+  /** Changes the colours while the page stays. */
+  tint(pal) {
+    this.pal = pal;
+    if (this.flat) this.map && this.paintFlat(this.map);
+    else if (!this.lost) this.colour();
   }
   setMap(map, w, h, W, H) {
     Object.assign(this, { map, w, h, W, H });
@@ -361,6 +360,10 @@ export function stage(name, scene) {
     t: 0,
     ctx,
     pointer: { x: 0, y: 0, vx: 0, vy: 0, down: false, seen: false, keys: false },
+    tint(to) {
+      world.pal = to;
+      ground.tint(to);
+    },
     splash(x, y, rad = 14, amp = 1) {
       if (amp >= 0.5 && rings.length < 40) rings.push({ x, y, r: rad, t: 0 });
     },

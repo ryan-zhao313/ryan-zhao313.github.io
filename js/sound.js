@@ -282,6 +282,7 @@ export class Band {
     }
     if (kind === 'chip') { this.tone('square', hz(m), t, Math.min(.5, len * 1.3), vol * .34, .006, this.music, 2600); this.mallet(m, t, vol * .7); }
     if (kind === 'twang') { this.pluck(m, t, vol * 1.3, .8, 3400); this.pluck(m + 12, t, vol * .35, .5, 3400); this.mallet(m, t, vol * .5); }
+    if (kind === 'horn') { this.reed(m, t, len, vol * .34, 'sawtooth', 1700); this.reed(m - 12, t, len, vol * .16, 'square', 800); this.mallet(m, t, vol * .45); }
     if (kind === 'bell') {
       this.tone('sine', hz(m), t, 1.5, vol * 0.75, 0.03, this.music);
       this.tone('sine', hz(m + 12), t, 0.7, vol * 0.16, 0.02, this.music);
