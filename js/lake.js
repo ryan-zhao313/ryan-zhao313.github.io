@@ -14,7 +14,7 @@ function pickSpecies(w) {
 }
 function newFish(w) {
   const sp = pickSpecies(w), size = lerp(...sp.size, Math.random() ** 1.6), at = w.spot(-1, -.25, (x, y) => offBoat(x, y, 120) > 1.1 && fish.every(o => Math.hypot(o.x - x, o.y - y) > 60 + o.L * .5));
-  return { sp, size, L: clamp(28 + size * 1.02, 34, w.tall ? 165 : 230), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, wary: 0, t: Math.random() * 20, fade: 0, sunk: 0 };
+  return { sp, size, L: clamp(28 + size * 1.02, 34, w.tall ? 130 : 185), x: at.x, y: at.y, a: Math.random() * TAU, v: 20, turn: 0, lean: 1, spin: 0, px: 0, py: 0, wary: 0, t: Math.random() * 20, fade: 0, sunk: 0 };
 }
 const nose = g => ({ x: g.x + Math.cos(g.a) * g.L * .47, y: g.y + Math.sin(g.a) * g.L * .47 });
 /** The heading closest to `want` with no pad, fish, shore or boat ahead. */
@@ -26,8 +26,8 @@ function clearWay(w, f, want) {
     const past = (p, room) => { const d = Math.hypot(x - p.x, y - p.y); return d > room || d > Math.hypot(f.x - p.x, f.y - p.y) + far * .4; };
     return pads.every(p => past(p, f.L * .42 + p.r + 6)) && fish.every(p => p === f || past(p, (f.L + p.L) * .45));
   });
-  const lean = f.turn < 0 ? -1 : 1;
-  for (const o of [0, .4, .8, 1.2, 1.7, 2.3, 3]) for (const s of [lean, -lean]) if (open(want + o * s)) return want + o * s;
+  if (open(want)) { f.lean = f.turn < 0 ? -1 : 1; return want; } const lean = f.lean;
+  for (const o of [.4, .8, 1.2, 1.7, 2.3, 3]) for (const s of [lean, -lean]) if (open(want + o * s)) return want + o * s;
   return Math.atan2(w.H / 2 - f.y, w.W / 2 - f.x);
 }
 /** How far out a fish this long is from the boat and the bear in it: under 1 means they would touch. */
@@ -120,18 +120,22 @@ const scene = {
     yaw += angleTo(yaw, Math.atan2(look.y - boat.y, look.x - boat.x)) * Math.min(1, dt * 9); if (Math.abs(look.x - boat.x) > 14) side = Math.sign(look.x - boat.x); face = lerp(face, side, Math.min(1, dt * 12));
 
     for (const f of fish) {
-      f.t += dt; f.sunk = lerp(f.sunk, f === guest && (mode === 'bite' || mode === 'reel') ? 1 : 0, Math.min(1, dt * 6)); if (mode !== 'land' || f !== guest) upright(f, dt); f.wary -= dt; f.fade = Math.min(1, f.fade + dt * .7); if (f === guest && mode !== 'wait') continue;
-      let want = f.a, speed = 24 * f.sp.pace + 8;
+      f.t += dt; f.sunk = lerp(f.sunk, f === guest && (mode === 'bite' || mode === 'reel') ? 1 : 0, Math.min(1, dt * 6)); if (mode !== 'land' || f !== guest) upright(f, dt); f.wary -= dt; f.fade = Math.min(1, f.fade + dt * .7); if (f === guest && mode !== 'wait') { f.spin = f.px = f.py = 0; continue; }
+      let bend = 0, px = 0, py = 0, want = f.a, speed = 24 * f.sp.pace + 8;
       if (f === guest) { const dx = float.x - f.x, dy = float.y - f.y, d = Math.hypot(dx, dy) - f.L * .5; want = roundBoat(f, float); speed = d < 7 ? 0 : clamp(d * 2, 25, 170) * clamp(Math.cos(angleTo(f.a, want)), .12, 1); }
       else {
         f.turn = (f.turn + (Math.random() - .5) * dt * 3) * (1 - dt * .9); want = f.a + f.turn - (f.sp.top ? 0 : Math.sin(f.a * 2) * .3); if (f.gaze > 0) { f.gaze -= dt; f.turn = 0; want = Math.atan2(float.y - f.y, float.x - f.x); speed *= .35; } if (f.sp.jerk) speed *= Math.sin(f.t * 5) > .3 ? 2.4 : .3;
         want = clearWay(w, f, want);
       }
-      f.a += clamp(angleTo(f.a, want), -1, 1) * dt * (f === guest ? 6 : f.gaze > 0 ? 4 : 2.2); f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
-      if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { f.x += dx / d * 40 * dt; f.y += dy / d * 40 * dt; } }
-      if (f !== guest) for (const o of fish) if (o !== f) { const dx = f.x - o.x, dy = f.y - o.y, d = Math.hypot(dx, dy) || 1, room = (f.L + o.L) * .5 + 8; if (d < room) { const k = Math.min(1, (room - d) / 30) * 46 * dt; f.x += dx / d * k; f.y += dy / d * k; f.a += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * dt * 1.4; } }
-      const near = offBoat(f.x, f.y, f.L); if (near < 1) { const dx = f.x - boat.x, dy = f.y - boat.y + 28, d = Math.hypot(dx, dy) || 1, k = Math.min(1, (1 - near) * 8) * 130 * dt; f.x += dx / d * k; f.y += dy / d * k; }
-      const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt; if (w.landAt(nx, ny) < -.06 - f.L / 800 || f === guest) { f.x = clamp(nx, 4, w.W - 4); f.y = clamp(ny, 4, w.H - 4); } else { const [gx, gy] = w.uphill(f.x, f.y); f.x -= gx * 30 * dt; f.y -= gy * 30 * dt; }
+      f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
+      if (f !== guest) for (const p of pads) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1, room = f.L * .42 + p.r; if (d < room) { const k = Math.min(1, (room - d) / 12) * 40; px += dx / d * k; py += dy / d * k; } }
+      if (f !== guest) for (const o of fish) if (o !== f) { const dx = f.x - o.x, dy = f.y - o.y, d = Math.hypot(dx, dy) || 1, room = (f.L + o.L) * .5 + 8; if (d < room) { const k = Math.min(1, (room - d) / 30); px += dx / d * k * 46; py += dy / d * k * 46; bend += clamp(angleTo(f.a, Math.atan2(dy, dx)), -1, 1) * k * 1.4; } }
+      const near = offBoat(f.x, f.y, f.L); if (near < 1) { const dx = f.x - boat.x, dy = f.y - boat.y + 28, d = Math.hypot(dx, dy) || 1, k = Math.min(1, (1 - near) * 8) * 130; px += dx / d * k; py += dy / d * k; }
+      let vx = Math.cos(f.a) * f.v, vy = Math.sin(f.a) * f.v; const edge = -.06 - f.L / 800, reach = [[0, edge], [.5, -.09], [-.55, -.09]].map(([s, lim]) => { const x = f.x + Math.cos(f.a) * f.L * s, y = f.y + Math.sin(f.a) * f.L * s; return { x, y, k: smooth(lim - .07, lim + .03, w.landAt(x, y)) }; });
+      if (f !== guest) for (const { x, y, k } of reach) if (k) { const [gx, gy] = w.uphill(x, y), into = Math.max(0, vx * gx + vy * gy) * k; vx -= gx * into; vy -= gy * into; px -= gx * k * 34; py -= gy * k * 34; }
+      /* Shoves and turns ease in, or a big fish in a tight spot shivers between them. */
+      f.px = lerp(f.px, px, Math.min(1, dt * 5)); f.py = lerp(f.py, py, Math.min(1, dt * 5)); f.x = clamp(f.x + (vx + f.px) * dt, 4, w.W - 4); f.y = clamp(f.y + (vy + f.py) * dt, 4, w.H - 4);
+      f.spin = lerp(f.spin, clamp(angleTo(f.a, want), -1, 1) * (f === guest ? 6 : f.gaze > 0 ? 4 : 2.2) + bend, Math.min(1, dt * (f === guest ? 14 : 4))); f.a += f.spin * dt;
     }
     if (fish.length < 8 && Math.random() < dt * .3) fish.push(newFish(w));
   },
@@ -194,4 +198,4 @@ function drawBoat(w, back, rod) {
   c.restore();
 }
 stage('lake', scene);
-window.game.debug = () => ({ mode, near: !!guest?.near, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, wary: f.wary, L: f.L, id: f.sp.id })), pads: pads.map(p => ({ x: p.x, y: p.y, r: p.r })), caught: caught?.sp.id });
+window.game.debug = () => ({ mode, near: !!guest?.near, pulled, spot, boat: { ...boat }, float: { x: float.x, y: float.y }, fish: fish.map(f => ({ x: f.x, y: f.y, a: f.a, roll: f.roll, wary: f.wary, L: f.L, id: f.sp.id })), pads: pads.map(p => ({ x: p.x, y: p.y, r: p.r })), caught: caught?.sp.id });

@@ -19,7 +19,7 @@ export function puffy(c, L, paint, { k = 1, box = [-1, -1, 1, 1], shadow } = {})
     a.save(); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; a.globalCompositeOperation = 'source-atop';
     const g = a.createLinearGradient(0, mid - u * .4, 0, mid + u * .38); g.addColorStop(0, `rgba(255,255,255,${.16 * k})`); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(44,24,92,0)'); g.addColorStop(1, `rgba(44,24,92,${.1 * k})`);
     a.fillStyle = g; a.fillRect(0, 0, w, n);
-    if (shadow) { const [f] = pair(size); wipe(f, size); f.drawImage(a.canvas, 0, 0); f.globalCompositeOperation = 'source-in'; f.fillStyle = shadow.col; f.fillRect(0, 0, w, n); onto(f, shadow.alpha, shadow.x * s, shadow.y * s); }
+    if (shadow) { const [f] = pair(size); wipe(f, size); f.drawImage(a.canvas, 0, 0); f.globalCompositeOperation = 'source-in'; f.fillStyle = shadow.col; f.fillRect(0, 0, w, n); f.globalCompositeOperation = 'destination-out'; f.drawImage(a.canvas, -shadow.x * s, -shadow.y * s); onto(f, shadow.alpha, shadow.x * s, shadow.y * s); }
     if (!b) [, b] = pair(size);
     wipe(b, size); b.drawImage(a.canvas, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = `rgba(44,24,92,${.16 * k})`; b.fillRect(0, 0, w, n); b.globalCompositeOperation = 'destination-out'; b.drawImage(a.canvas, -.008 * u, -.028 * u);
     onto(a); onto(b); b = null;
