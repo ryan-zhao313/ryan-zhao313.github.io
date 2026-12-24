@@ -1,10 +1,11 @@
 import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm } from './core.js';
 import { FISH, ANGLER, starDot, drawFish, upright, drawBeast, cm } from './creatures.js';
+import { buzz, iphone } from './haptics.js';
 import { puffy } from './puffy.js';
 import { showCard, hideCard } from './card.js';
 
 const boat = { x: 0, y: 0 }, float = { x: 0, y: 0, still: 0, bob: 0, t: 0, from: null };
-let fish = [], pads = [], mode = 'idle', guest = null, pulled = 0, bite = 0, caught = null, met = 0, reach = 0, spot = null, shown = 0, side = 1, face = 1, last = null, yaw = -Math.PI / 2, tug = 0, dive = 0, bits = [];
+let fish = [], pads = [], mode = 'idle', guest = null, pulled = 0, bite = 0, caught = null, met = 0, reach = 0, spot = null, shown = 0, side = 1, face = 1, last = null, yaw = -Math.PI / 2, tug = 0, thrum = 0, dive = 0, bits = [];
 
 const crowd = w => w.tall ? 5 : w.H * w.scale < 520 ? 7 : 11;
 const inLake = (w, x, y) => w.landAt(x, y) < -.09 && Math.hypot((x - boat.x) / 125, (y - boat.y + 14) / 80) > 1;
@@ -77,7 +78,7 @@ const scene = {
   },
   resized(w, kx, ky) { for (const o of [...fish, ...pads]) { o.x *= kx; o.y *= ky; } if (mode !== 'show') { drop(); mode = 'idle'; } },
   press(w) {
-    if (mode === 'bite') { mode = 'reel'; pulled = 0; guest.hx = undefined; burst(float.x, float.y, 18, 'drop', 1.25); burst(float.x, float.y, 7, 'star', .9); w.splash(float.x, float.y, 58); sound.fx('strike'); w.splash(float.x, float.y, 34); w.hint('Keep holding.'); return; }
+    if (mode === 'bite') { mode = 'reel'; pulled = 0; guest.hx = undefined; burst(float.x, float.y, 18, 'drop', 1.25); burst(float.x, float.y, 7, 'star', .9); w.splash(float.x, float.y, 58); sound.fx('strike'); thrum = .28; w.splash(float.x, float.y, 34); w.hint(iphone ? 'Keep holding. Wiggle your finger to feel it fight.' : 'Keep holding.'); return; }
     if (mode === 'show') { if (w.t - shown > 1.5) next(w); return; }
     if (mode === 'wait' && guest?.near) { guest.near = false; guest.a += 2.4; burst(float.x, float.y, 6, 'drop', .7); drop(); sound.fx('spook'); w.hint('Too soon! Wait for the !'); return; }
     if (mode === 'idle' || mode === 'wait') { if (guest) guest.wary = 1; guest = null; mode = 'aim'; reach = 90; spot = null; w.hint('Further, further... let go to drop it.'); }
@@ -97,11 +98,13 @@ const scene = {
       if (guest && !guest.near && float.still > .3 && Math.hypot(guest.x - float.x, guest.y - float.y) < guest.L * .5 + 11 && Math.abs(angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x))) < .35) { guest.near = true; guest.nibbles = Math.random() < .25 ? 0 : Math.random() < .65 ? 1 : 2; guest.next = .25; }
       if (guest?.near && (guest.next -= dt) < 0 && guest.nibbles-- > 0) { guest.next = .55 + Math.random() * .5; float.bob = 1; w.splash(float.x, float.y, 17); burst(float.x, float.y, 3, 'bubble'); sound.fx('nibble'); }
       else if (guest?.near && guest.next < 0) { guest.near = false; mode = 'bite'; bite = 2.6; burst(float.x, float.y, 12, 'drop'); burst(float.x, float.y, 7, 'bubble'); sound.fx('bite'); w.splash(float.x, float.y, 28); w.hint(P.keys ? 'A bite! Hold space to reel it in.' : 'A bite! Hold to reel it in.'); }
-    } else if (mode === 'bite') { const was = bite; bite -= dt; dive = Math.min(1, dive + dt * 5); if (Math.floor(was * 3.4) > Math.floor(bite * 3.4)) { w.splash(float.x, float.y, 26); burst(float.x, float.y, 2, 'bubble'); }
+    } else if (mode === 'bite') { const was = bite; bite -= dt; dive = Math.min(1, dive + dt * 5); if (Math.floor(was * 3.4) > Math.floor(bite * 3.4)) { buzz('tremble'); w.splash(float.x, float.y, 26); burst(float.x, float.y, 2, 'bubble'); }
       guest.a += angleTo(guest.a, Math.atan2(float.y - guest.y, float.x - guest.x)) * Math.min(1, dt * 10); const back = guest.L * .47 + 3 + Math.sin(w.t * 16) * 4, k = Math.min(1, dt * 12); guest.x = lerp(guest.x, float.x - Math.cos(guest.a) * back, k); guest.y = lerp(guest.y, float.y - Math.sin(guest.a) * back, k); guest.v = 90;
       if (bite < 0) { drop(); sound.fx('miss'); w.hint('It wandered off. Hold when you see the !'); } }
     else if (mode === 'reel') {
       const before = pulled; pulled = P.down ? pulled + dt / clamp(.9 + guest.size / 80, 1, 2.6) : Math.max(0, pulled - dt * .1); tug = lerp(tug, P.down ? 1 : 0, dt * 8);
+      // The line thrums in the hand: in bursts, as the fish thrashes, and quicker and harder the nearer it gets.
+      if (P.down && (thrum -= dt) < 0 && Math.sin(w.t * 9) > -.6) { thrum = lerp(.13, .055, pulled); buzz('pull', Math.round(lerp(10, 24, pulled))); }
       if (Math.floor(before * 8) < Math.floor(pulled * 8)) { sound.fx('reel', Math.floor(pulled * 8)); burst(guest.x, guest.y, 3, 'bubble'); }
       if (guest.hx === undefined) { guest.hx = guest.x; guest.hy = guest.y; const a = Math.atan2(guest.y - boat.y + 14, guest.x - boat.x); guest.tx = clamp(boat.x + Math.cos(a) * (118 + guest.L * .5), 20, w.W - 20); guest.ty = boat.y - 14 + Math.sin(a) * ((a < 0 ? 130 : 84) + guest.L * .5); }
       const k = smooth(0, 1, pulled) * .9, wig = Math.sin(w.t * 9) * 12 * (1 - pulled); guest.x = lerp(guest.hx, guest.tx, k) + wig; guest.y = lerp(guest.hy, guest.ty, k);
