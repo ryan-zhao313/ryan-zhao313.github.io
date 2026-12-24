@@ -75,6 +75,11 @@ export class Band {
   }
   /** Leaves or cloth: a few soft grains rather than one long hiss. */
   rustle(t, vol, out, n = 4, f = 1500) { for (let i = 0; i < n; i++) this.hiss(f * (.75 + Math.random() * .5), t + i * .045 + Math.random() * .015, .07, vol * (.6 + Math.random() * .4), out); }
+  /** Water moved by a paw: a soft wash, then a few air bubbles, each a tiny ping that rises as it reaches the top. */
+  slosh(t, vol, out, n = 5, len = .16) {
+    this.hiss(1500, t, len * .6, vol, out); this.hiss(620, t + len * .2, len, vol * .8, out);
+    for (let i = 0; i < n; i++) { const f = 420 + Math.random() ** 2 * 900; this.glide(f, f * 1.25, t + .03 + Math.random() * len, .035 + 14 / f, vol * (.25 + Math.random() * .35), out); }
+  }
   /** A mallet note from the tune's own scale, so effects never clash with the music. */
   note(k, t, vol, out) { this.mallet(this.key + PENTA[k % 5] + 12 * Math.floor(k / 5), t, vol, out); }
   glide(from, to, t, len, vol, out, type = 'sine') { const o = this.tone(type, from, t, len, vol, .008, out, type === 'sine' ? 0 : 1300); o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len * .6); }
@@ -126,16 +131,16 @@ export const FX = {
   bird: [0, .7, 0.43, (b, t, o) => { const f = 1350 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) b.glide(f * (1 + i * .05), f * 1.18, t + i * .16, .09, .1, o); }],
   owl: [0, .9, 0.30, (b, t, o) => { b.glide(330, 300, t, .2, .1, o); b.glide(330, 285, t + .32, .4, .1, o); }],
   voice: [0, 0.8, 1, (b, t, o, who = 'cloud') => say(b, t, o, CALLS[who])],
-  step: [0, .09, 1.74, (b, t, o) => b.hiss(650, t, .06, .1, o)],
+  step: [0, .1, .24, (b, t, o) => { const f = 185 + Math.random() * 45; b.glide(f * 1.3, f, t, .09, .1, o); b.hiss(480, t, .07, .05, o); }],
   tap: [1, .08, 1.36, (b, t, o) => b.wood(430, t, .1, o)],
   hum: [1, .2, 0.56, (b, t, o, k = 0) => b.note(k, t, .1, o)],
   payout: [1, .14, 0.82, (b, t, o, k = 0) => { b.wood(520, t, .05, o); b.note(k, t, .07, o); }],
   nibble: [1, .16, 1.12, (b, t, o) => { b.glide(420, 640, t, .07, .1, o); b.glide(560, 820, t + .07, .06, .06, o); }],
   reel: [1, .14, 0.85, (b, t, o, k = 0) => { b.wood(400, t, .07, o); b.note(k, t, .06, o); }],
   hop: [1, .26, 0.85, (b, t, o) => { b.glide(210, 400, t, .2, .1, o); b.rustle(t, .05, o, 3); }],
-  paddle: [0, .16, 1, (b, t, o) => { const f = 260 + Math.random() * 120; b.glide(f, f * 2, t, .1, .1, o); b.glide(f * 1.7, f * 3, t + .07, .06, .05, o); }],
-  wade: [2, .45, 1.45, (b, t, o) => { [240, 330, 290, 420].forEach((f, i) => b.glide(f, f * 2.1, t + i * .075, .13, .1 - i * .015, o)); }],
-  shake: [1, .4, .76, (b, t, o) => { for (let i = 0; i < 7; i++) b.glide(620 + Math.random() * 380, 1150 + Math.random() * 400, t + i * .045, .05, .1 - i * .008, o); }],
+  paddle: [0, .24, .42, (b, t, o) => b.slosh(t, .1, o)],
+  wade: [2, .5, .85, (b, t, o) => { b.glide(210, 120, t, .12, .06, o); b.slosh(t, .1, o, 6, .22); b.slosh(t + .16, .06, o, 5, .24); }],
+  shake: [1, .5, 1.3, (b, t, o) => { for (let i = 0; i < 6; i++) b.hiss(1500, t + i * .062, .05, .1 - i * .013, o); for (let i = 0; i < 5; i++) { const f = 800 + Math.random() * 600; b.glide(f, f * 1.2, t + .1 + i * .07, .04, .03, o); } }],
   skip: [1, .1, 1.40, (b, t, o) => b.glide(520, 760, t, .07, .1, o)],
   knock: [1, .16, 1.43, (b, t, o) => b.wood(210, t, .1, o)],
   bump: [1, .2, 1.32, (b, t, o) => b.wood(620, t, .1, o)],

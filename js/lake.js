@@ -191,7 +191,7 @@ function drawBoat(w, back, rod) {
   if (rod) rod();
   c.save(); c.translate(-4, -34); c.rotate(-face * (tug * .07 + back * .06)); drawBeast(c, ANGLER, w.t, 118, { face, happy: mode === 'show' }); c.restore();
   puffy(c, 110, p => {
-    const hull = (top, col) => { p.fillStyle = col; p.beginPath(); p.moveTo(-96, -12 + top); p.quadraticCurveTo(-60, 14 + top * .9, 0, 14 + top * .9); p.quadraticCurveTo(60, 14 + top * .9, 96, -12 + top); p.quadraticCurveTo(84, 32, 44, 34); p.lineTo(-44, 34); p.quadraticCurveTo(-84, 32, -96, -12 + top); p.fill(); };
+    const hull = (top, col) => { p.fillStyle = col; p.beginPath(); p.ellipse(0, -12 + top, 96, 23, 0, Math.PI, 0, true); p.quadraticCurveTo(84, 32, 44, 34); p.lineTo(-44, 34); p.quadraticCurveTo(-84, 32, -96, -12 + top); p.fill(); };
     p.save(); hull(0, '#fff6e2'); p.clip(); p.translate(0, 8); hull(0, '#f2504b'); p.translate(0, 12); hull(0, '#fff6e2'); p.restore();
   }, { box: [-.95, -.2, .95, .4] });
   if (w.day.time === 'night') { c.fillStyle = '#5b3a4a'; c.fillRect(74, -40, 5, 26); c.beginPath(); c.roundRect(68, -56, 17, 19, 5); c.fill(); }
