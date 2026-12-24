@@ -29,6 +29,7 @@ const scene = {
     const c = w.ctx, size = w.tall ? Math.min(w.W * .255, 200) : Math.min(w.W * .135, w.H * .25), lines = w.tall ? [['Put it', .155], ['back', .29]] : [['Put it back', .27]]; let i = 0; const out = [];
     c.font = `${size}px Bagel, sans-serif`; const cx = w.W / 2;
     for (const [text, fy] of lines) { const gap = size * .035, wide = [...text].reduce((s, ch) => s + (ch === ' ' ? size * .24 : c.measureText(ch).width + gap), -gap); const k = Math.min(1, (w.W * (w.tall ? .9 : .47)) / wide); let x = cx - wide * k / 2; for (const ch of text) { const cw = ch === ' ' ? size * .24 : c.measureText(ch).width + gap; if (ch !== ' ') { out.push({ ch, hx: x + (cw - gap) * k / 2, hy: fy * w.H, size: size * k, col: COL[i % COL.length], r: size * k * .36, tilt: [-.09, .06, -.04, .1, -.07, .05, -.08, .07, -.05][i % 9] }); i++; } x += cw * k; } }
+    isles[2].night = [[-.17, '#2b49b4'], [-.29, '#18246f']].map(([h, col]) => [rim(w, isles[2], h), col]);
     letters = out.map((l, j) => ({ ...l, age: letters[j]?.age ?? (calm ? 9 : -.15 - j * .07), hop: letters[j] ? 0 : 1 }));
     links.forEach((a, j) => { const k = isles[j]; a.style.left = `${k.x * w.scale}px`; a.style.top = `${k.y * w.scale}px`; a.style.width = a.style.height = `${k.R * 2.1 * w.scale}px`; });
   },
@@ -64,7 +65,7 @@ const scene = {
         };
         w.cast.herd.forEach((sp, j) => walk(j, sp.len * 1.15 * s, sp)); walk(4, 62 * s);
       }
-      if (i === 2) { const g = c.createRadialGradient(0, 0, k.R * .2, 0, 0, k.R * .66); g.addColorStop(0, '#18246f'); g.addColorStop(.6, '#18246f'); g.addColorStop(1, 'rgba(24,36,111,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, k.R * .66, 0, TAU); c.fill(); }
+      if (i === 2) for (const [rim, col] of k.night) { c.fillStyle = col; c.beginPath(); rim.forEach((r, j) => c.lineTo(Math.cos(j / rim.length * TAU) * r, Math.sin(j / rim.length * TAU) * r)); c.fill(); }
       c.restore();
     });
     for (const o of [...crew, ...w.trees].sort((p, q) => p.y - q.y)) {
@@ -78,11 +79,16 @@ const scene = {
     }
   },
   glow(w) {
-    const c = w.ctx, k = isles[2], s = k.R / 170; [[-.32, .12], [-.12, -.22], [.12, .02], [.34, -.2], [.2, .3], [-.18, .34]].forEach(([x, y], j) => { const X = k.x + x * k.R, Y = k.y + y * k.R + Math.sin(k.t + j) * 3, g = c.createRadialGradient(X, Y, 1, X, Y, 30 * s); g.addColorStop(0, `rgba(255,232,150,${.5 + k.lift * .4})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 30 * s, 0, TAU); c.fill(); starDot(c, X, Y, (8 + (j % 3) * 1.6) * s * (1 + k.lift * .25), k.t * .3 + j, '#fff0b4'); });
+    const c = w.ctx, k = isles[2], s = k.R / 170; [[2.8, .74], [4.2, .6], [.2, .2], [5.7, .74], [.95, .74], [2, .74]].forEach(([a, far], j) => { const edge = k.night[1][0], d = edge[Math.round(a / TAU * edge.length) % edge.length] * far, X = k.x + Math.cos(a) * d, Y = k.y + Math.sin(a) * d + Math.sin(k.t + j) * 3, g = c.createRadialGradient(X, Y, 1, X, Y, 30 * s); g.addColorStop(0, `rgba(255,232,150,${.5 + k.lift * .4})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 30 * s, 0, TAU); c.fill(); starDot(c, X, Y, (8 + (j % 3) * 1.6) * s * (1 + k.lift * .25), k.t * .3 + j, '#fff0b4'); });
   },
 };
 /* Far enough past the edge that a fish is out of sight before it comes back round. */
 const wrap = (v, size) => (v + 80 + size + 160) % (size + 160) - 80;
+/** How far a pool reaches from its middle, all the way round, down to a given depth. Smoothed, as the land is measured in coarse steps. */
+function rim(w, k, h) {
+  const n = 120, far = Array.from({ length: n }, (_, i) => { const a = i / n * TAU; let r = 0; while (r < k.R && w.landAt(k.x + Math.cos(a) * r, k.y + Math.sin(a) * r) < h) r++; return r; });
+  return far.map((_, i) => { let sum = 0; for (let j = -5; j <= 5; j++) sum += far[(i + j + n) % n]; return sum / 11; });
+}
 /* Open water, away from the islands, their buttons and the title. It runs on past both sides of the screen. */
 const open = (w, x, y) => y > 100 && y < w.H - 45 && (x < w.W - 90 / w.scale - 60 || y < w.H - 80 / w.scale - 40) && [-40, 0, 40].every(d => w.landAt(x + d, y) < -.3) && isles.every(k => Math.abs(x - k.x) > 140 || Math.abs(y - k.y - k.R) > 52) && letters.every(l => Math.hypot(l.hx - x, l.hy - y) > l.r + 50);
 const OUT = 70, STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
