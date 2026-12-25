@@ -1,5 +1,5 @@
 import { ticks } from './haptics.js';
-import { drawItem, drawFish, fitFish, starDot } from './creatures.js';
+import { TIERS, drawItem, drawFish, fitFish, starDot } from './creatures.js';
 import { TAU, clamp } from './math.js';
 
 let raf = 0;
@@ -41,7 +41,7 @@ function goldStars(c, t) {
 }
 /** Shows the thing you just met. */
 export function showCard(item, { fresh, size, action, done }) {
-  const facts = [size, fresh ? 'new in your book' : "you've met before"]
+  const facts = [TIERS[item.tier]?.[0], size, fresh ? 'new in your book' : "you've met before"]
     .filter(Boolean)
     .join(', ')
     .replace(/^./, s => s.toUpperCase());
@@ -62,11 +62,10 @@ export function showCard(item, { fresh, size, action, done }) {
   });
 }
 /** Somebody was unlocked: play as them now, or carry on as you were. */
-export function showNew(who, { note, paint, play, done }) {
+export function showNew(who, { why, paint, play, done }) {
   openCard({
     title: who.name,
-    facts: 'New friend unlocked',
-    note,
+    note: `A new friend, for ${why}.`,
     action: `Play as ${who.name.toLowerCase().replace('maltese', 'Maltese')}`,
     done() {
       play(who.id);

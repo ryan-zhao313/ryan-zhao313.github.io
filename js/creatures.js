@@ -1,5 +1,5 @@
 import { puffy } from './puffy.js';
-import { FISH, drawFish, fitFish, upright } from './fish.js';
+import { FISH, TIERS, drawFish, fitFish, heading, upright } from './fish.js';
 import { TAU, clamp } from './math.js';
 import { SITTERS } from './anglers.js';
 import { SHAPED } from './herdmates.js';
@@ -960,7 +960,7 @@ function drawShape(c, sp, L, alpha = 1) {
   sp.pts.forEach((p, i) => starDot(c, ...at(p), L * 0.042, i));
 }
 
-export { FISH, drawFish, fitFish, upright };
+export { FISH, TIERS, drawFish, fitFish, heading, upright };
 export const ALL = [...FISH, ...HERD, ...SHAPES];
 
 /** Draws any entry centred on the origin, about L units long. */

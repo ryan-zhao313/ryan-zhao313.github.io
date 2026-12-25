@@ -572,7 +572,8 @@ export function stage(name, scene) {
     }
   };
   on(window, 'keydown', e => {
-    document.body.classList.add('keys');
+    // Screenshot shortcuts start with one of these, and should not draw the focus ring.
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) document.body.classList.add('keys');
     if (e.target.closest?.('a,button') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (ARROWS[e.key]) {
       e.preventDefault();

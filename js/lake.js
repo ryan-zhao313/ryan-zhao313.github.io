@@ -1,7 +1,8 @@
 import { stage, clamp, lerp, angleTo, smooth, TAU, sound, book, calm, signal } from './core.js';
-import { FISH, ANGLERS, starDot, drawFish, upright, drawBeast, cm, snore } from './creatures.js';
+import { FISH, TIERS, ANGLERS, starDot, drawFish, heading, upright, drawBeast, cm, snore } from './creatures.js';
 import { buzz, iphone } from './haptics.js';
 import { drawInside, drawFront, nextBoat } from './boats.js';
+import { habit, follow, stop } from './habits.js';
 import { showCard, showNew, hideCard } from './card.js';
 import { buildPicker, facePicture } from './picker.js';
 import { startCount, unlocked, progress, earn } from './unlocks.js';
@@ -22,6 +23,7 @@ let fish = [],
   reach = 0,
   spot = null,
   shown = 0,
+  beat = 0,
   side = 1,
   face = 1,
   last = null,
@@ -41,17 +43,18 @@ const crowd = w => (w.small ? 5 : w.H * w.scale < 520 ? 7 : 11);
 const inLake = (w, x, y) => w.landAt(x, y) < -0.09 && Math.hypot((x - boat.x) / 104, (y - boat.y + 14) / 72) > 1;
 function pickSpecies(w) {
   const out = FISH.filter(
-    f =>
-      !f.golden &&
-      (!f.when || f.when.includes(w.day.time)) &&
-      (!f.weather || f.weather.includes(w.day.weather)) &&
-      Math.random() < (f.rare ?? 1),
+    f => !f.visits && (!f.when || f.when.includes(w.day.time)) && (!f.weather || f.weather.includes(w.day.weather)),
   );
   const special = out.filter(f => (f.when || f.weather) && !fish.some(o => o.sp === f));
   if (special.length && Math.random() < 0.25) return special[Math.floor(Math.random() * special.length)];
   const fresh = out.filter(f => f !== last && !fish.some(o => o.sp === f)),
-    list = fresh.length ? fresh : out;
-  return list[Math.floor(Math.random() * list.length)];
+    list = fresh.length ? fresh : out,
+    share = Object.entries(TIERS)
+      .map(([tier, [, n]]) => [list.filter(f => f.tier === tier), n])
+      .filter(([kinds]) => kinds.length);
+  let at = Math.random() * share.reduce((sum, [, n]) => sum + n, 0);
+  const [kinds] = share.find(([, n]) => (at -= n) < 0) ?? share[0];
+  return kinds[Math.floor(Math.random() * kinds.length)];
 }
 function newFish(w, sp = pickSpecies(w)) {
   const size = lerp(...sp.size, Math.random() ** 1.6),
@@ -63,7 +66,7 @@ function newFish(w, sp = pickSpecies(w)) {
   return {
     sp,
     size,
-    L: clamp(28 + size * 1.02, 34, w.small ? 115 : 185),
+    L: Math.min(18 + size * 1.7, 28 + size * 1.02, w.small ? 115 : 185),
     x: at.x,
     y: at.y,
     a: Math.random() * TAU,
@@ -134,39 +137,42 @@ function burst(x, y, n, kind, power = 1) {
       kind,
       t: 0,
       spin: Math.random() * 6,
-      vx: Math.cos(a) * v * (kind === 'bubble' ? 26 : 120),
-      vy: kind === 'bubble' ? -18 - v * 26 : Math.sin(a) * v * 60 - v * (kind === 'star' ? 190 : 230),
-      life: kind === 'bubble' ? 0.7 + Math.random() * 0.5 : kind === 'star' ? 0.9 : 0.6,
-      r: kind === 'star' ? 7 + Math.random() * 5 : 2.4 + Math.random() * 3.4,
-      col: kind === 'star' ? ['#ffe27a', '#fff', '#ff9cc0'][i % 3] : '#e8f9ff',
+      vx: Math.cos(a) * v * (kind === 'bubble' || kind === 'ink' ? 26 : 120),
+      vy:
+        kind === 'ink'
+          ? Math.sin(a) * v * 20
+          : kind === 'bubble'
+            ? -18 - v * 26
+            : Math.sin(a) * v * 60 - v * (kind === 'star' ? 190 : 230),
+      life: kind === 'ink' ? 1.6 + Math.random() : kind === 'bubble' ? 0.7 + Math.random() * 0.5 : kind === 'star' ? 0.9 : 0.6,
+      r: kind === 'ink' ? 9 + Math.random() * 10 : kind === 'star' ? 7 + Math.random() * 5 : 2.4 + Math.random() * 3.4,
+      col: kind === 'star' ? ['#ffe27a', '#fff', '#ff9cc0'][i % 3] : kind === 'ink' ? 'rgba(62,45,120,.55)' : '#e8f9ff',
     });
   }
 }
-/** Every few minutes, if you are lucky, a golden fish swims through for three quarters of a minute. */
-const longWait = () => 150 + Math.random() * 210;
-let untilGolden = longWait();
-function glint(w, dt) {
-  const f = fish.find(o => o.sp.golden);
-  if (f) {
-    if (f !== guest && (f.stay -= dt) < 0) {
-      f.bye = true;
-      f.wary = 9;
-    }
-    if (f.bye && f.fade <= 0) fish.splice(fish.indexOf(f), 1);
-    return;
-  }
-  if (mode !== 'show' && (untilGolden -= dt) < 0) {
-    untilGolden = longWait();
-    const g = newFish(
-      w,
-      FISH.find(o => o.golden),
-    );
-    g.stay = 45;
-    fish.push(g);
-    w.splash(g.x, g.y, 40);
-    if (mode === 'idle') {
-      sound.fx('arrive');
-      w.hint('Something golden just swam in!');
+/** Every few minutes, if you are lucky, the golden fish or the mystery one swims through for three quarters of a minute. */
+const VISITORS = FISH.filter(f => f.visits),
+  until = {};
+const waitFor = sp => void (until[sp.id] = lerp(...sp.visits, Math.random()));
+function visit(w, dt) {
+  for (const sp of VISITORS) {
+    const f = fish.find(o => o.sp === sp);
+    if (f) {
+      if (f !== guest && (f.stay -= dt) < 0) {
+        f.bye = true;
+        f.wary = 9;
+      }
+      if (f.bye && f.fade <= 0) fish.splice(fish.indexOf(f), 1);
+    } else if (mode !== 'show' && (until[sp.id] -= dt) < 0) {
+      waitFor(sp);
+      const g = newFish(w, sp);
+      g.stay = 45;
+      fish.push(g);
+      w.splash(g.x, g.y, 40);
+      if (mode === 'idle') {
+        sound.fx('arrive');
+        w.hint(sp.golden ? 'Something golden just swam in!' : 'Who is that?');
+      }
     }
   }
 }
@@ -255,15 +261,16 @@ const buildAnglerPicker = w =>
   });
 /** Closes the card, but first shows anybody this catch unlocked. */
 function putBack(w) {
+  beat = 0;
   const who = news.shift();
   if (!who) return next(w);
   shown = w.t;
   sound.fx('catch', true);
   showNew(who, {
-    note:
+    why:
       who.by === 'golden' && who.need === 1
-        ? 'You caught the golden fish.'
-        : `You have caught ${who.need} ${who.by === 'golden' ? 'golden fish' : 'fish'}.`,
+        ? 'catching the golden fish'
+        : `catching ${who.need} ${who.by === 'golden' ? 'golden fish' : 'fish'}`,
     paint(c, t) {
       c.translate(0, 62);
       c.rotate(Math.sin(t * 0.8) * 0.03);
@@ -285,6 +292,7 @@ function putBack(w) {
 /** The catch goes in the book, and somebody new swims in from the far side. */
 function next(w) {
   if (!caught) return;
+  const { again } = caught;
   caught = null;
   hideCard();
   mode = 'idle';
@@ -295,8 +303,8 @@ function next(w) {
     w.splash(f.x, f.y, 34);
     w.splash(f.x, f.y, 18);
     sound.fx('arrive');
-    w.hint(met === 1 ? 'Someone new just swam in. Hold to cast again.' : `${f.sp.name} just swam in.`);
-  } else w.hint('Hold to cast again.');
+    if (!again) w.hint(met === 1 ? 'Someone new just swam in. Hold to cast again.' : `${f.sp.name} just swam in.`);
+  } else if (!again) w.hint('Hold to cast again.');
   document.getElementById('play').focus({ preventScroll: true });
 }
 /** How many have ever been caught, from the book. */
@@ -334,7 +342,7 @@ function waiting(w, dt) {
   if (!guest && float.still > 0.35)
     guest =
       fish
-        .filter(f => f.wary <= 0 && Math.hypot(f.x - float.x, f.y - float.y) < (float.still > 2.5 ? 1e4 : 300))
+        .filter(f => f.wary <= 0 && !f.look?.z && Math.hypot(f.x - float.x, f.y - float.y) < (float.still > 2.5 ? 1e4 : 300))
         .sort((a, b) => Math.hypot(a.x - float.x, a.y - float.y) - Math.hypot(b.x - float.x, b.y - float.y))[0] ?? null;
   if (
     guest &&
@@ -505,8 +513,14 @@ function landing(w, dt) {
     tally(true);
     news = earn('fish', ANGLERS);
     if (g.sp.golden) news.push(...earn('golden', ANGLERS));
-    showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => putBack(w) });
-    w.hint('');
+    g.again = !fresh && !g.sp.golden;
+    if (!g.again) {
+      showCard(g.sp, { fresh, size: cm(g.size), action: 'Keep fishing', done: () => putBack(w) });
+      w.hint('');
+    } else {
+      beat = 0.9;
+      w.hint(`${g.sp.name} again, ${cm(g.size)}. Hold to cast again.`);
+    }
   }
 }
 /** The bear, and the rod, turn towards whatever matters most. */
@@ -529,7 +543,7 @@ function moveBits(dt) {
     b.t += dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    b.vy += (b.kind === 'bubble' ? 0 : b.kind === 'star' ? 300 : 620) * dt;
+    b.vy += (b.kind === 'bubble' || b.kind === 'ink' ? 0 : b.kind === 'star' ? 300 : 620) * dt;
   }
   bits = bits.filter(b => b.t < b.life);
 }
@@ -552,6 +566,12 @@ function steer(w, f, dt) {
       want = Math.atan2(float.y - f.y, float.x - f.x);
       speed *= 0.35;
     }
+    if (f.fright > 0) {
+      f.fright -= dt;
+      want = f.flee;
+      speed = 170;
+    }
+    if (f.sp.backward) speed *= 0.3 + 2.6 * Math.max(0, Math.sin(f.t * 2.4)) ** 3;
     if (f.sp.jerk) speed *= Math.sin(f.t * 5) > 0.3 ? 2.4 : 0.3;
     want = clearWay(w, f, want);
   }
@@ -601,18 +621,43 @@ function shove(w, f) {
   }
   return { bend, px, py };
 }
-function swim(w, f, dt) {
+/** What a habit may know about the lake, and do to it. */
+const lakeFor = w => ({
+  w,
+  fish,
+  pads: pads.filter(p => !p.dry),
+  guest,
+  upright,
+  open: (x, y, L) => inLake(w, x, y) && w.landAt(x, y) < -0.16 && y < deepest(w) - L * 0.5 && offBoat(x, y, L) > 1.05,
+  splash(f, k) {
+    w.splash(f.x, f.y, 34 * k);
+    burst(f.x, f.y, 9 * k, 'drop', 0.8 * k);
+  },
+  bubble: (f, n, s = 0) => burst(f.x + Math.cos(f.a) * f.L * s, f.y + Math.sin(f.a) * f.L * s, n, 'bubble'),
+  ink: f => burst(f.x, f.y, 14, 'ink'),
+});
+function swim(w, f, dt, lake) {
   f.t += dt;
   f.sunk = lerp(f.sunk, f === guest && (mode === 'bite' || mode === 'reel') ? 1 : 0, Math.min(1, dt * 6));
-  if (mode !== 'land' || f !== guest) upright(f, dt);
+  const busy = habit(f, dt, lake);
+  if ((mode !== 'land' || f !== guest) && !busy?.turn) upright(f, dt);
+  if (f.sp.backward) f.back = lerp(f.back ?? 1, f === guest ? 0 : 1, Math.min(1, dt * 7));
+  if (f.sp.school) follow(f, dt, lake);
+  f.dozing = f === guest ? f.dozing : busy?.asleep;
   f.wary -= dt;
-  f.fade = Math.min(1, f.fade + dt * (f.bye ? -0.7 : 0.7));
+  f.fade = clamp(f.fade + dt * (f.bye ? -0.7 : 0.7));
   if (f === guest && mode !== 'wait') {
     f.spin = f.px = f.py = 0;
     return;
   }
-  const { want, speed } = steer(w, f, dt);
-  f.v = lerp(f.v, speed, Math.min(1, dt * 2.4));
+  if (busy?.air) {
+    f.x += Math.cos(f.a) * busy.speed * dt;
+    f.y += Math.sin(f.a) * busy.speed * dt;
+    f.v = 60;
+    return;
+  }
+  const { want, speed } = { ...steer(w, f, dt), ...busy };
+  f.v = lerp(f.v, speed, Math.min(1, dt * (busy || f.fright > 0 ? 6 : 2.4)));
   let { bend, px, py } = shove(w, f);
   let vx = Math.cos(f.a) * f.v,
     vy = Math.sin(f.a) * f.v;
@@ -646,22 +691,39 @@ function swim(w, f, dt) {
     clamp(angleTo(f.a, want), -1, 1) * (f === guest ? 6 : f.gaze > 0 ? 4 : 2.2) + bend,
     Math.min(1, dt * (f === guest ? 14 : 4)),
   );
-  f.a += f.spin * dt;
+  if (busy?.turn) {
+    f.spin = 0;
+    f.a += busy.turn * dt;
+  } else f.a += f.spin * dt;
 }
 
+const shade = f => (f.sp.tier === 'mystery' ? '#0d1038' : undefined);
 function drawSwimmer(w, f) {
   if (f === guest && mode === 'land') return;
   const c = w.ctx;
+  const { z = 0, tilt = 0, size = 1, flair = 0 } = f.look ?? {};
+  if (f.pals && f.fade * (1 - f.sunk) > 0.02)
+    for (const p of f.pals) {
+      c.save();
+      c.globalAlpha = f.fade * (1 - f.sunk) * 0.95;
+      c.translate(p.x, p.y);
+      const roll = heading(c, p);
+      drawFish(c, p.sp, p.t, f.L * 0.8, { roll, plain: true, shadow: { x: 2, y: 5, col: '#10206e', alpha: f.fade * 0.2 } });
+      c.restore();
+    }
   const deep = smooth(-0.15, -0.8, w.landAt(f.x, f.y)),
     effort = 0.6 + f.v / 110;
   c.save();
   c.globalAlpha = f.fade * (1 - deep * 0.16) * (1 - f.sunk * 0.25);
-  c.translate(f.x, f.y);
-  c.rotate(f.a);
-  drawFish(c, f.sp, f.t, f.L * (1 - f.sunk * 0.08) * (f.swell ?? 1), {
+  c.translate(f.x, f.y - z);
+  const roll = heading(c, f);
+  c.rotate(tilt * (Math.cos(f.a) < 0 ? -1 : 1));
+  drawFish(c, f.sp, f.t, f.L * (1 - f.sunk * 0.08) * (f.swell ?? 1) * size, {
     effort,
-    roll: f.roll,
-    shadow: { x: 2, y: 5 + f.L * 0.035, col: '#10206e', alpha: f.fade * 0.2 },
+    roll,
+    flair,
+    dark: shade(f),
+    shadow: { x: 2, y: 5 + f.L * 0.035 + z, col: '#10206e', alpha: f.fade * 0.2 },
   });
   c.restore();
   if (f.sp.golden)
@@ -673,7 +735,7 @@ function drawSwimmer(w, f) {
         starDot(c, f.x + Math.cos(a) * f.L * 0.62, f.y + Math.sin(a) * f.L * 0.42, 7 * k, a, i % 2 ? '#fff' : '#ffe27a');
       c.globalAlpha = 1;
     }
-  if (f === guest && f.dozing && mode === 'reel') snore(c, f.x + 24, f.y - 30, w.t * 0.6, 0.85);
+  if (f.dozing && (f !== guest || mode === 'reel')) snore(c, f.x + 24, f.y - 30, w.t * 0.6, 0.85);
 }
 function drawRipples(w) {
   const c = w.ctx;
@@ -850,7 +912,7 @@ const scene = {
   start(w) {
     startCount();
     fish = [];
-    untilGolden = longWait();
+    VISITORS.forEach(waitFor);
     for (let i = 0; i < crowd(w); i++) {
       const f = newFish(w);
       f.fade = 1;
@@ -889,6 +951,7 @@ const scene = {
           f,
           w.spot(-1, -0.25, (x, y) => y < deepest(w) - 60 && inLake(w, x, y)),
         );
+    fish.forEach(stop);
     while (fish.length < crowd(w)) fish.push(newFish(w));
     if (mode !== 'show' && mode !== 'land') {
       drop();
@@ -901,8 +964,9 @@ const scene = {
       return;
     }
     if (mode === 'show') {
-      if (w.t - shown > 1.5) putBack(w);
-      return;
+      const quick = beat > 0;
+      if (quick || w.t - shown > 1.5) putBack(w);
+      if (!quick || mode === 'show') return;
     }
     // An iPhone can only be felt by a finger on the screen, so one may rest on the float without casting again.
     if (iphone && mode === 'wait' && Math.hypot(w.pointer.x - float.x, w.pointer.y - float.y) < 48 / w.scale) return;
@@ -948,19 +1012,22 @@ const scene = {
       boat.x = lerp(boat.x, dock.x, Math.min(1, dt * 1.6));
       boat.y = lerp(boat.y, dock.y, Math.min(1, dt * 1.6));
     }
-    glint(w, dt);
+    if (beat && (beat -= dt) <= 0) putBack(w);
+    visit(w, dt);
     if (mode !== 'bite') dive = Math.max(0, dive - dt * 6);
     if (mode !== 'reel') tug = lerp(tug, 0, dt * 8);
     moveBits(dt);
     lookAbout(w, dt);
-    for (const f of fish) swim(w, f, dt);
+    const lake = lakeFor(w);
+    for (const f of fish) swim(w, f, dt, lake);
     if (fish.length < Math.min(8, crowd(w)) && Math.random() < dt * 0.3) fish.push(newFish(w));
   },
   draw(w) {
     const c = w.ctx;
-    for (const f of fish) drawSwimmer(w, f);
+    for (const f of fish) if (!f.look?.z) drawSwimmer(w, f);
     if (mode === 'reel') drawRipples(w);
     for (const p of pads) if (!p.dry) drawPad(c, p);
+    for (const f of fish) if (f.look?.z) drawSwimmer(w, f);
     const back = mode === 'aim' ? Math.min(1, reach / 420) : 0;
     const ux = Math.cos(yaw),
       uy = Math.sin(yaw),
@@ -986,7 +1053,7 @@ const scene = {
       c.save();
       c.translate(guest.x, guest.y);
       c.rotate(guest.a);
-      drawFish(c, guest.sp, guest.t, guest.L * (guest.swell ?? 1), { effort: 1.6, roll: guest.roll });
+      drawFish(c, guest.sp, guest.t, guest.L * (guest.swell ?? 1), { effort: 1.6, roll: guest.roll, dark: shade(guest) });
       c.restore();
     }
     if (mode === 'aim' && spot) drawAim(w);

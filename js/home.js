@@ -129,7 +129,7 @@ const scene = {
     const r = rng(w.day.seed);
     w.cast = {
       dog: dogToday(w.day.seed),
-      fish: r.shuffle(FISH.filter(f => f.size[1] < 85 && !f.golden)).slice(0, 3),
+      fish: r.shuffle(FISH.filter(f => f.size[1] < 85 && !f.visits && !f.stands)).slice(0, 3),
       herd: r.shuffle(HERD).slice(0, 4),
       roam: Array.from({ length: 5 }, () => ({
         sp: r.pick(FISH),
