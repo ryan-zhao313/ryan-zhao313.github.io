@@ -81,7 +81,10 @@ const PALETTES = {
 const WEATHER_WORDS = { clear: 'clear', rain: 'light rain', mist: 'mist', petals: 'blossom on the wind' };
 const TIME_WORDS = { dawn: 'Early morning', day: 'Midday', evening: 'Evening', night: 'Night' };
 
-const timeOf = seed => rng(seed * 7919).pick(['dawn', 'day', 'day', 'evening', 'night']);
+const often = shares => Object.entries(shares).flatMap(([name, n]) => Array(n).fill(name));
+const TIMES = often({ dawn: 3, day: 7, evening: 3, night: 1 }),
+  WEATHERS = often({ clear: 7, mist: 2, petals: 2, rain: 1 });
+const timeOf = seed => rng(seed * 7919).pick(TIMES);
 export function getDay() {
   const asked = Number(new URLSearchParams(location.search).get('day'));
   let seed = Number.isInteger(asked) && asked > 0 ? asked : store.get('sessionStorage', 'pib-day', 0);
@@ -90,7 +93,7 @@ export function getDay() {
   const time = timeOf(seed),
     r = rng(seed * 7919);
   r();
-  const weather = r.pick(['clear', 'clear', 'rain', 'mist', 'petals']);
+  const weather = r.pick(WEATHERS);
   return { seed, time, weather, words: `${TIME_WORDS[time]}, ${WEATHER_WORDS[weather]}` };
 }
 const root = document.documentElement,

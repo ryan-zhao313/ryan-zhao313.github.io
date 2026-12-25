@@ -176,6 +176,11 @@ body.fleet .low { justify-content: center; }
 .book li p { color: var(--soft); text-wrap: pretty; margin-top: 3px; }
 .book li .facts { color: var(--ink); font-weight: 600; font-size: .95rem; }
 .book .unmet h3 { color: var(--soft); font-weight: 600; }
+.book #card { position: fixed; z-index: 4; }
+.book li button { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; width: 100%; display: grid; align-content: start; justify-items: center; }
+.book li button::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+.book li button:focus-visible { outline: none; } .book li button:focus-visible::after { box-shadow: 0 0 0 3px var(--ink); }
+@media (max-width: 760px), (max-height: 520px) { .book ul { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 14px 10px; } .book li { position: relative; text-align: center; } .book h3 { font-size: 1rem; overflow-wrap: break-word; } .book section { margin-top: 44px; } }
 #forget { font: 650 1rem Rethink, sans-serif; margin-top: 80px; min-height: 44px; padding: 0 20px; border-radius: 99px; border: 2px solid var(--ink); color: var(--ink); background: none; }
 #forget:hover { background: var(--ink); color: var(--paper); }
 .lost { display: grid; place-content: center; min-height: 100dvh; text-align: center; padding: 24px; justify-items: center; }
