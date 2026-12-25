@@ -1,4 +1,4 @@
-import { ALL, drawItem, fitFish, cm } from './creatures.js';
+import { ALL, TIERS, drawItem, fitFish, cm } from './creatures.js';
 import { sound, book, buildNav, arrive, soundButton, getDay, calm, signal, PLACES } from './core.js';
 
 document.documentElement.dataset.time = getDay().time;
@@ -47,8 +47,10 @@ function render() {
       if (got) {
         const f = document.createElement('p');
         f.className = 'facts';
+        const tier = TIERS[item.tier]?.[0];
         f.textContent =
-          `${item.place === 'lake' ? 'Caught' : 'Put back'} ${got.n === 1 ? 'once' : got.n === 2 ? 'twice' : `${got.n} times`}` +
+          (tier ? `${tier}, caught ` : item.place === 'lake' ? 'Caught ' : 'Put back ') +
+          `${got.n === 1 ? 'once' : got.n === 2 ? 'twice' : `${got.n} times`}` +
           (got.best ? `, biggest ${cm(got.best)}` : '');
         li.append(f);
       }
@@ -63,13 +65,16 @@ function render() {
   });
 }
 function hintFor(i) {
+  if (i.tier === 'mystery') return 'Only ever seen as a shadow.';
   if (i.golden) return 'Swims by now and then. Look for sparkles.';
   if (i.when?.includes('night')) return 'Comes out at night.';
   if (i.when) return 'Likes early morning and evening.';
   if (i.weather) return { rain: 'Likes the rain.', petals: 'Follows the blossom.', mist: 'Comes out in the mist.' }[i.weather[0]];
-  return { fish: i.rare ? 'Rarely seen.' : 'Somewhere in the lake.', beast: 'Out on the hill.', shape: 'Fell out of the sky.' }[
-    i.kind
-  ];
+  return {
+    fish: i.tier === 'legendary' ? 'Hardly ever seen.' : i.tier === 'rare' ? 'Rarely seen.' : 'Somewhere in the lake.',
+    beast: 'Out on the hill.',
+    shape: 'Fell out of the sky.',
+  }[i.kind];
 }
 function paint(v) {
   const c = v.pic.getContext('2d');

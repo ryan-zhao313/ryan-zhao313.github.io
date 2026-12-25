@@ -791,7 +791,7 @@ const scene = {
             if (!dog) return newDay();
             sound.fx('bark', dog.says);
             showNew(dog, {
-              note: `You have brought home ${dog.need === 1 ? 'a whole herd' : `${dog.need} herds`}.`,
+              why: `bringing home ${dog.need === 1 ? 'a herd' : `${dog.need} herds`}`,
               paint: tricks(w, dog),
               play: chooseDog,
               done: () => newDay(),
