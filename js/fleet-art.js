@@ -30,11 +30,14 @@ const ANIMALS = {
     front(c) { blob(c, '#d9483a', 0, .13, .33, .08); blob(c, '#ff6b57', 0, .01, .3, .19); blob(c, '#ff8f7d', -.06, -.07, .16, .06, -.1); line(c, '#8f2a20', .022, [-.05, .07], [0, .09], [.05, .07]); for (const s of [-1, 1]) { blob(c, '#fff', s * .1, -.31, .07); eye(c, s * .1 + .02, -.31); } },
     aim(c, a, k) { const h = reach(a, .33, k); curve(c, '#d9483a', .1, .16, .0, .26, -.04, ...h); turned(c, h, a, () => { const gape = .05 + k * .05; blob(c, '#ff6b57', -.01, 0, .13, .125); for (const s of [-1, 1]) { c.fillStyle = s < 0 ? '#ff7d6b' : '#e9543f'; c.beginPath(); c.moveTo(-.03, s * .13); c.quadraticCurveTo(.16, s * (.2 + gape), .27, s * gape); c.quadraticCurveTo(.15, s * (.05 + gape * .5), .07, 0); c.lineTo(-.03, 0); c.fill(); } }); },
   },
-  // The wheelhouse is a turret, and its porthole eye looks down the barrel.
-  tug: {
-    back(c) { c.fillStyle = '#2f3a63'; c.fillRect(-.37, -.31, .13, .3); c.fillStyle = '#ff9a2e'; c.fillRect(-.37, -.25, .13, .07); },
-    front(c) { hull(c, '#35b56a', -.47, .48, -.0); poly(c, '#fff6e2', [-.47, 0], [.48, -.04], [.46, .03], [-.46, .06]); for (const x of [-.26, 0, .26]) { blob(c, '#2a2430', x, .12, .055); blob(c, '#35b56a', x, .12, .026); } },
-    aim(c, a, k) { turned(c, MIDDLE, a, () => { const b = .47 - k * .08; poly(c, '#e8d9b8', [.05, -.1], [b, -.07], [b, .07], [.05, .1]); c.fillStyle = '#ff9a2e'; c.fillRect(b - .13, -.075, .05, .15); blob(c, '#fff6e2', b, 0, .035, .09); blob(c, '#2a2430', b + .008, 0, .02, .058); blob(c, '#fff6e2', 0, 0, .19); blob(c, '#2f3a63', .04, 0, .115); blob(c, '#fff', .045, 0, .09); eye(c, .075, 0, .05); }); },
+  // All jaw. It snaps open with each shot.
+  croc: {
+    back(c) { poly(c, '#2f9a55', [-.28, .0], [-.6, -.14], [-.5, .06], [-.3, .16]); for (const [x, y] of [[-.46, -.1], [-.36, -.06]]) poly(c, '#24803f', [x - .04, y + .03], [x - .02, y - .06], [x + .05, y + .04]); },
+    front(c) { for (const x of [-.27, -.16, -.05, .06]) poly(c, '#24803f', [x - .06, -.05], [x - .01, -.17], [x + .06, -.05]); blob(c, '#43b565', -.08, .06, .36, .16); blob(c, '#d6efa6', .0, .13, .25, .065); for (const [x, y] of [[-.24, .02], [-.12, .05], [-.3, .09]]) blob(c, '#2f9a55', x, y, .035, .025); },
+    aim(c, a, k) { const h = reach(a, .16, k); line(c, '#43b565', .22, [.04, .0], h); turned(c, h, a, () => { const g = .02 + k * .1; blob(c, '#8a2f3a', .16, .01, .19, .05 + g * .7);
+      blob(c, '#d6efa6', .17, .06 + g, .2, .04); blob(c, '#35a158', .17, .075 + g, .2, .035); for (const x of [.1, .19, .28]) poly(c, '#fff', [x - .025, .045 + g], [x, -.01 + g], [x + .025, .045 + g]);
+      blob(c, '#43b565', .17, -.05 - g, .23, .06, -.02); blob(c, '#43b565', .34, -.075 - g, .07, .055); blob(c, '#24803f', .37, -.1 - g, .017); for (const x of [.13, .22, .31]) poly(c, '#fff', [x - .025, -.01 - g], [x, .045 - g], [x + .025, -.01 - g]);
+      blob(c, '#43b565', -.02, -.03, .14, .13); blob(c, '#43b565', .02, -.15, .08); blob(c, '#ffe58a', .03, -.155, .056); eye(c, .045, -.155, .034); }); },
   },
   // The neck uncoils towards you.
   swan: {
@@ -64,7 +67,9 @@ const ANIMALS = {
   frog: {
     back(c) { blob(c, '#3f9a3a', -.3, .1, .19, .09, -.4); blob(c, '#3f9a3a', .22, .15, .14, .05); },
     front(c) { blob(c, '#5fc24e', -.08, .03, .32, .18); blob(c, '#c9f0a0', .06, .1, .2, .09); blob(c, '#5fc24e', .1, -.08, .25, .15); line(c, '#4bab3f', .085, [-.2, .05], [-.36, .16], [-.2, .18]); for (const [x, y, r] of [[-.24, -.05, .045], [-.14, -.1, .035]]) blob(c, '#3f9a3a', x, y, r); for (const x of [-.01, .22]) { blob(c, '#5fc24e', x, -.22, .1); blob(c, '#fff', x + .01, -.23, .072); eye(c, x + .03, -.23, .042); } curve(c, '#2f7d2c', .022, -.04, -.04, .12, .03, .29, -.05); for (const x of [-.06, .27]) blob(c, '#ffad8f', x, -.06, .032, .02); },
-    aim(c, a, k) { const h = reach(a, .42, -k); line(c, '#e2607c', .075, [.1, -.03], h); turned(c, h, a, () => { blob(c, '#ff8fa3', 0, 0, .085, .1); blob(c, '#ffc2cf', .02, -.03, .035); }); },
+    // The tongue comes out of its mouth, whichever way it aims, and flicks further out with a shot.
+    ahead: true,
+    aim(c, a, k) { blob(c, '#7d2438', .125, 0, .085, .055); turned(c, [.125, 0], a, () => { const n = .27 + k * .16; c.fillStyle = '#ff7f96'; c.beginPath(); c.moveTo(0, -.035); c.quadraticCurveTo(n * .6, -.03, n - .03, -.062); c.arc(n, 0, .069, -2, 2); c.quadraticCurveTo(n * .6, .03, 0, .035); c.fill(); line(c, '#e2607c', .018, [.05, 0], [n - .02, 0]); }); },
   },
   // Round, and covered in spikes. Everything about it says keep away.
   puffer: {
@@ -134,13 +139,15 @@ export const BOATS = [
 export function drawFigure(c, fig, L, face, aim, k = 0, open = 0) {
   const a = face < 0 ? Math.PI - aim : aim;
   puffy(c, L, (p, layer) => {
-    p.scale(L * (Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face), L); fig.back(p); const over = Math.sin(a) > .3;
+    p.scale(L * (Math.abs(face) < .3 ? .3 * (Math.sign(face) || 1) : face), L); fig.back(p); const over = fig.ahead || Math.sin(a) > .3;
     if (over) { fig.front(p); layer(); fig.aim(p, a, k, open); } else { fig.aim(p, a, k, open); layer(); fig.front(p); }
   }, { box: [-.66, -.66, .66, .62] });
 }
 
 /* What each one shoots, all 24 by 16 or 20 across if it spins, flying along +x: its outline, its colour, then a few finer strokes. The ones that spin have no front. */
 const star = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 5.5 : 10.5, a = i * TAU / 10; return `${i ? 'L' : 'M'}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join('') + 'Z';
+/* Gold, for a hit off a bounce. Its first point faces +x. */
+export const STAR = new Path2D(star);
 const shot = (path, col, fine = '', ink = 'rgba(13,55,66,.45)', spin = 0) => ({ path: new Path2D(path), col, fine: new Path2D(fine), ink, spin });
 const SHOTS = {
   paper: shot('M12 0L-12 -8L-7 0L-12 8Z', '#ffffff', 'M11 0L-7 0', '#ff6b57'),
@@ -151,7 +158,7 @@ const SHOTS = {
   saucer: shot('M1 -8C15 -8 15 8 1 8C6 4 6 -4 1 -8ZM-12 -8C1 -8 1 8 -12 8C-7 4 -7 -4 -12 -8Z', '#6dff9e'),
   duck: shot('M12 0C12 7 5 9 1 8C-4 6 -7 1 -12 0C-7 -1 -4 -6 1 -8C5 -9 12 -7 12 0Z', '#eafcff', 'M8 -2C7 -4 5 -5 3 -5', '#7fd3ee'),
   crab: shot(star, '#ffab3d', 'M0 0L7 0M0 0L2 6.5M0 0L-5.5 4M0 0L-5.5 -4M0 0L2 -6.5', '#d9702a', 7),
-  tug: shot('M-12 -6H5L12 -8V8L5 6H-12Z', '#e8a55c', 'M5 -6V6M-8 -2H-3M-5 3H1', '#8a5530'),
+  croc: shot('M12 0C5 -8 -5 -9 -12 -6L-8 0L-12 6C-5 9 5 8 12 0Z', '#fff6e2', 'M8 -1C2 -4 -3 -5 -7 -4', '#c9a877'),
   swan: shot('M12 0C7 -8 -4 -9 -9 -4L-12 0L-9 4C-4 9 7 8 12 0Z', '#e6dcff', 'M10 0H-11M4 0L0 -5M4 0L0 5M-2 0L-5 -4M-2 0L-5 4', '#8f6bea'),
   otter: shot('M-10 0L0 -9.5L5.5 -8L9 -4L10 0L9 4L5.5 8L0 9.5Z', '#ff9fb8', 'M-9 0L3 -8M-9 0L8 -3M-9 0L8 3M-9 0L3 8', '#c94b76', 5),
   diver: shot('M12 0C7 -9 -2 -8 -6 -2L-12 -8V8L-6 2C-2 8 7 9 12 0Z', '#ffd45e', 'M7 -2.5V-1.5M2 -4C4 -1 4 1 2 4', '#a8601a'),

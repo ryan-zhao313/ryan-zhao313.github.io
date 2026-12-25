@@ -133,6 +133,8 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 .lock svg { width: 24px; display: block; } #ponds li { position: relative; }
 #ponds li .lock { position: absolute; left: 0; right: 0; top: 10px; aspect-ratio: 5 / 3; margin: 0 10px; display: grid; place-items: center; z-index: 1; } #ponds li .lock svg { width: 46px; }
 #boats .lock { position: absolute; top: 10px; right: 10px; } #boats button { position: relative; }
+.fleet #card .stars { color: #ffc93c; font-size: 2.1rem; line-height: 1; letter-spacing: .08em; -webkit-text-stroke: 1.5px #0d3742; animation: surface .34s .15s ease-out backwards; }
+.fleet #card .meet { margin-top: 14px; border-radius: 14px; }
 .prize { position: relative; width: 230px; height: 161px; margin: 16px auto 0; border-radius: 18px; overflow: hidden; background: #2fb0f0; }
 .prize::before { content: ''; position: absolute; inset: -60%; background: repeating-conic-gradient(#ffc93c 0 12deg, #ffdf80 12deg 24deg); opacity: 0; animation: shine .35s .9s ease-out forwards, turn 16s linear infinite; }
 .fleet #card .prize canvas { position: relative; width: 100%; filter: brightness(0) opacity(.45); animation: reveal .5s .9s cubic-bezier(.2, 1.6, .4, 1) forwards; }
@@ -145,7 +147,6 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 #ponds li button:enabled:hover { background: var(--hover); } #ponds li button:enabled:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
 #ponds li button:disabled { cursor: default; background: #d3e3e4; } #ponds li button:disabled canvas { filter: grayscale(1); opacity: .4; }
 #ponds canvas { width: 100%; height: auto; display: block; border-radius: 9px; margin-bottom: 9px; }
-#ponds small { display: block; font-size: .95rem; font-weight: 600; color: var(--soft); margin-top: 3px; }
 .fleet #card { padding-top: 26px; z-index: 2; } .fleet #card p { margin-top: 8px; font-weight: 600; }
 /* Everybody here plays with the keys, so the ring waits until somebody tabs through the card. */
 .fleet #card:not(.tabbed) .main:focus-visible { outline: none; box-shadow: 0 5px 0 var(--press-edge); }

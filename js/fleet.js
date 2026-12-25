@@ -3,7 +3,7 @@ import { store } from './math.js';
 import { buzz, ticks, coarse } from './haptics.js';
 import { MAPS, DOZEN } from './fleet-maps.js';
 import { Battle, launch, roused, CELL, SHOT, MAX_PEBBLES, MAX_URCHINS, BLAST } from './fleet-sim.js';
-import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini, REEF } from './fleet-art.js';
+import { BOATS, drawFigure, drawBoat, drawDepths, drawLand, drawWater, drawReeds, drawPebble, drawUrchin, drawMini, REEF, STAR } from './fleet-art.js';
 import { LESSONS, drawLesson } from './fleet-help.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
@@ -22,7 +22,7 @@ const heard = {}, NOISES = {
   throw: (b, t, o, e) => { const v = e.mine ? .11 : .08; b.wood(e.fast ? 520 : e.mine ? 330 : 250, t, v, o); b.glide(e.fast ? 900 : 520, 210, t, .12, v * .6, o); },
   skip: (b, t, o) => b.glide(620, 940, t, .07, .09, o), plop: (b, t, o) => b.glide(420, 170, t, .1, .07, o), clack: (b, t, o) => { b.wood(900, t, .1, o); b.wood(1200, t + .03, .06, o); }, knock: (b, t, o) => b.wood(190, t, .14, o),
   leaf: (b, t, o) => b.rustle(t + .05, .14, o, 6, 1900),
-  smash: (b, t, o) => { b.wood(170, t, .14, o); b.wood(260, t + .05, .1, o); b.rustle(t, .1, o, 5, 1100); }, drop: (b, t, o) => { b.glide(300, 720, t, .14, .1, o); b.hiss(900, t, .2, .07, o); }, warp: (b, t, o) => { b.glide(260, 1100, t, .22, .07, o); b.glide(390, 1500, t + .05, .2, .04, o); }, leap: (b, t, o, e) => e.sinks ? b.glide(420, 90, t, .4, .11, o) : b.glide(260, 760, t, .16, .1, o), land: (b, t, o) => { b.glide(360, 150, t, .13, .1, o); b.hiss(800, t, .2, .06, o); },
+  smash: (b, t, o) => { b.wood(170, t, .16, o); b.hiss(3200, t, .09, .1, o); [[.045, 410], [.1, 300], [.17, 520], [.27, 360]].forEach(([at, f], i) => b.wood(f, t + at, .1 - i * .02, o)); }, drop: (b, t, o) => { b.glide(300, 720, t, .14, .1, o); b.hiss(900, t, .2, .07, o); }, warp: (b, t, o) => { b.hiss(900, t, .3, .09, o); [0, .085, .155, .21, .255].forEach((at, i) => b.glide(300 + i * 95, 470 + i * 150, t + at, .085, .1 - i * .01, o)); }, leap: (b, t, o, e) => e.sinks ? b.glide(420, 90, t, .4, .11, o) : b.glide(260, 760, t, .16, .1, o), land: (b, t, o) => { b.glide(360, 150, t, .13, .1, o); b.hiss(800, t, .2, .06, o); },
   mark: (b, t, o) => { b.glide(700, 1050, t, .5, .035, o); }, daze: (b, t, o) => { b.wood(1100, t, .1, o); b.wood(800, t + .07, .1, o); b.glide(700, 300, t + .1, .3, .07, o); },
   /* A padlock rattles, clicks open, and the new boat shines. */
   unlock: (b, t, o) => { for (const at of [0, .1, .4, .5]) b.wood(at % .4 ? 640 : 760, t + at, .1, o); const T = t + REVEAL; b.wood(1300, T, .14, o); b.wood(420, T + .02, .14, o); [0, 2, 4, 5, 7, 9, 10].forEach((k, i) => b.note(k, T + .06 + i * .065, .1, o)); [5, 7, 9].forEach(k => b.note(k, T + .62, .09, o)); b.hiss(6200, T + .05, .7, .025, o); },
@@ -30,13 +30,37 @@ const heard = {}, NOISES = {
   sink: (b, t, o, e) => { b.hiss(700, t, .35, .13, o); b.glide(520, 130, t, .34, .13, o, 'triangle'); if (!e.mine) { b.note(5, t + .1, .09, o); b.note(7, t + .19, .09, o); } }, hit: (b, t, o, e) => { b.wood(150, t, .13, o); b.glide(e.mine ? 420 : 300, 110, t, .28, .13, o, 'triangle'); },
   blast: (b, t, o) => { b.hiss(320, t, .6, .14, o); b.glide(150, 42, t, .5, .15, o); b.hiss(1500, t, .2, .05, o); },
   bank: (b, t, o) => { b.note(6, t + .05, .08, o); b.note(8, t + .13, .08, o); b.note(10, t + .21, .08, o); },
-  won: (b, t, o) => { [0, 2, 4, 5, 7, 9].forEach((k, i) => b.note(k, t + i * .1, .11, o)); [5, 7, 9].forEach(k => b.note(k, t + .72, .08, o)); }, lost: (b, t, o) => [4, 3, 1, 0].forEach((k, i) => b.note(k, t + i * .19, .1, o)), ready: (b, t, o) => [0, 0, 5].forEach((k, i) => b.note(k, t + i * .38, .1, o)),
+  won: (b, t, o) => { [0, 2, 4, 5, 7, 9].forEach((k, i) => b.note(k, t + i * .1, .11, o)); [5, 7, 9].forEach(k => b.note(k, t + .72, .08, o)); }, lost: (b, t, o) => [4, 3, 1, 0].forEach((k, i) => b.note(k, t + i * .19, .1, o)), ready: (b, t, o) => { b.note(2, t, .1, o); b.note(5, t + .16, .11, o); },
   /* A keyboard switch: a press, then a lighter release. Each is tuned a touch differently, as real keys are. */
   key: (b, t, o) => { const n = 430 * (.95 + Math.random() * .1); for (const [at, f, v] of [[t, n, .12], [t + .07, n * 1.35, .042]]) { b.tone('sine', f, at, .05, v, .002, o); b.tone('sine', f * 2.1, at, .025, v / 2, .001, o); b.tone('triangle', f * 9, at, .014, v / 8, .001, o); } },
-}, FEELS = { hit: 40, blast: 45, sink: 24, throw: 8, drop: 12 };
+};
+/* A boss's voice: two rough notes a hair apart, sliding together. */
+const growl = (b, t, o, from, to, len, v) => { b.glide(from, to, t, len, v, o, 'sawtooth'); b.glide(from * 1.02, to * .98, t, len, v * .7, o, 'sawtooth'); };
+const bubbles = (b, t, o, n, from, step, v) => { for (let i = 0; i < n; i++) b.glide(from + i * step, (from + i * step) * 1.6, t + i * .07, .08, v, o); };
+/* What only a boss sounds like. Anything not here sounds the same as for the rest. */
+const BOSS = {
+  walrus: {
+    arrive: (b, t, o) => { growl(b, t, o, 230, 130, .24, .1); growl(b, t + .3, o, 250, 115, .4, .12); },
+    throw: (b, t, o) => { b.hiss(1700, t, .16, .09, o); b.glide(330, 170, t, .14, .09, o, 'triangle'); },
+    hit: (b, t, o) => { b.wood(150, t, .12, o); growl(b, t + .03, o, 290, 150, .2, .1); },
+    rouse: (b, t, o) => [0, .2, .4].forEach((at, i) => growl(b, t + .3 + at, o, 230 + i * 45, 130 + i * 20, i < 2 ? .18 : .5, .11)),
+    sink: (b, t, o) => { growl(b, t, o, 270, 80, 1, .12); b.hiss(500, t + .35, .7, .13, o); bubbles(b, t + .75, o, 4, 330, -45, .07); },
+  },
+  kraken: {
+    arrive: (b, t, o) => { growl(b, t, o, 95, 170, .8, .13); bubbles(b, t + .15, o, 6, 210, 35, .06); },
+    throw: (b, t, o) => b.glide(180, 420, t, .13, .12, o, 'triangle'),
+    hit: (b, t, o) => { growl(b, t, o, 200, 105, .28, .12); bubbles(b, t + .08, o, 3, 300, 60, .06); },
+    rouse: (b, t, o) => { growl(b, t + .3, o, 110, 260, .7, .13); growl(b, t + .85, o, 250, 90, .6, .11); },
+    swell: (b, t, o) => growl(b, t, o, 85, 230, 1.1, .11),
+    leap: (b, t, o) => { b.glide(330, 75, t, .5, .13, o); b.hiss(600, t, .4, .09, o); bubbles(b, t + .25, o, 4, 360, -50, .06); },
+    land: (b, t, o) => { b.hiss(900, t, .45, .14, o); growl(b, t + .04, o, 120, 190, .3, .1); },
+    sink: (b, t, o) => { growl(b, t, o, 240, 60, 1.3, .13); b.hiss(420, t + .4, .9, .14, o); bubbles(b, t + .8, o, 7, 420, -40, .07); },
+  },
+};
+const FEELS = { hit: 40, blast: 45, sink: 24, throw: 8, drop: 12 };
 function noise(e) {
-  if (FEELS[e.type] && (e.mine || e.type !== 'throw')) buzz(e.type, FEELS[e.type]); if (!sound.ready || !NOISES[e.type]) return;
-  const t = sound.ctx.currentTime; if (t - (heard[e.type] ?? -1) < .045) return; heard[e.type] = t; NOISES[e.type](sound.band, t + .005, sound.band.fx, e);
+  if (FEELS[e.type] && (e.mine || e.type !== 'throw')) buzz(e.type, FEELS[e.type]); const make = BOSS[e.kind]?.[e.type] ?? NOISES[e.type]; if (!sound.ready || !make) return;
+  const t = sound.ctx.currentTime; if (t - (heard[e.type] ?? -1) < .045) return; heard[e.type] = t; make(sound.band, t + .005, sound.band.fx, e);
 }
 
 const wins = () => store.get('localStorage', 'pib-ponds', {}), won = () => Object.keys(wins()).length;
@@ -45,7 +69,10 @@ const mine = () => BOATS.find(b => b.id === store.get('localStorage', 'pib-boat'
 /* Winning a pond opens the next one, and a pond once won stays open. */
 const isOpen = (i, got = wins()) => i === 0 || got[i - 1] !== undefined || got[i] !== undefined;
 const count = n => `${n} pond${n === 1 ? '' : 's'}`;
-const shots = n => `${n || 'no'} bank shot${n === 1 ? '' : 's'}`;
+/** A gold star for each hit off a bounce. */
+function stars(n) {
+  const p = document.createElement('p'); p.className = 'stars'; p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${n} bank shot${n === 1 ? '' : 's'}`); p.textContent = '★'.repeat(n); return p;
+}
 const row = (n, of, ch) => `<b aria-hidden="true">${ch.repeat(n)}<i>${ch.repeat(of - n)}</i></b>`;
 function button(text, go, main) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.addEventListener('click', go); return ticks(b); }
 
@@ -69,8 +96,7 @@ function sheet(title, done, body) {
 function howTo() {
   const list = document.createElement('ul'); list.className = 'lessons';
   for (const lesson of LESSONS) {
-    const li = document.createElement('li'), pic = document.createElement('canvas'), c = pic.getContext('2d'), h = document.createElement('h3'), p = document.createElement('p');
-    pic.width = 640; pic.height = 400; pic.setAttribute('aria-hidden', 'true'); c.scale(2, 2); drawLesson(c, lesson, mine(), grass);
+    const li = document.createElement('li'), pic = picture(lesson, grass), h = document.createElement('h3'), p = document.createElement('p');
     h.textContent = lesson.name; p.textContent = lesson.text;
     if (lesson.sign) { const s = document.createElement('b'); s.textContent = lesson.sign; s.setAttribute('aria-hidden', 'true'); h.prepend(s, ' '); }
     li.append(pic, h, p); list.append(li);
@@ -107,28 +133,38 @@ function showStage(n) {
   }
   list.start = n * DOZEN + 1;
   MAPS.slice(n * DOZEN, (n + 1) * DOZEN).forEach((m, k) => {
-    const i = n * DOZEN + k, li = document.createElement('li'), b = button('', () => begin(i)), c = document.createElement('canvas'), small = document.createElement('small'), best = got[i]; c.width = 440; c.height = 264; c.setAttribute('aria-hidden', 'true'); drawMini(c.getContext('2d'), m, 440, 264);
-    b.disabled = !isOpen(i, got); small.textContent = b.disabled ? `Win pond ${i} to open` : best === undefined ? 'Not won yet' : `Won, ${shots(best)}`; b.prepend(c, `${i + 1}. ${m.name}`, small); if (b.disabled) b.prepend(padlock()); li.append(b); list.append(li);
+    const i = n * DOZEN + k, li = document.createElement('li'), b = button('', () => begin(i)), c = document.createElement('canvas'); c.width = 440; c.height = 264; c.setAttribute('aria-hidden', 'true'); drawMini(c.getContext('2d'), m, 440, 264);
+    b.disabled = !isOpen(i, got); b.prepend(c, `${i + 1}. ${m.name}`); if (b.disabled) { b.prepend(padlock()); b.title = `Win pond ${i} to open`; } li.append(b); list.append(li);
   });
   box.replaceChildren(h, menu, list); box.hidden = false; box.scrollTop = 0;
 }
 /** Gives the whole page one stage's land. */
 function dress(reef) { world.tint(reef ? { ...grass, ...REEF } : grass); }
-function begin(i) {
+/** `again` is for another go at the same pond, which needs no introduction. */
+function begin(i, again) {
   sound.change(tuneFor(i)); dress(MAPS[i].reef); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
-  mode = 'ready'; wait = 1.8; spare = 0; wakes = []; bits = []; letGo();
-  $('ponds').hidden = $('card').hidden = true; world.hint(MAPS[i].tip); frame(); tally(); wayBack(false); noise({ type: 'ready' }); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
+  spare = 0; wakes = []; bits = []; letGo(); $('ponds').hidden = $('card').hidden = true; frame(); wayBack(false);
+  const { meet } = MAPS[i]; if (!meet || again) { ready(); return; }
+  mode = 'meet'; tally(); world.hint(''); const pic = picture(meet, world.pal); pic.className = 'meet';
+  card(meet.title, meet.text, 'Click to continue', ready, [['All ponds', ponds]], pic);
+}
+function ready() {
+  const boss = battle.foes.find(f => BOSS[f.kind]); mode = 'ready'; tally(); wait = 1.8; letGo(); $('card').hidden = true; world.hint(MAPS[level].tip); noise({ type: 'ready' }); if (boss) setTimeout(() => battle?.foes.includes(boss) && live() && noise({ type: 'arrive', kind: boss.kind }), 600); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
+}
+/** A lesson, or what a pond brings in, as a picture. */
+function picture(lesson, pal) {
+  const pic = document.createElement('canvas'), c = pic.getContext('2d'); pic.width = 640; pic.height = 400; pic.setAttribute('aria-hidden', 'true'); c.scale(2, 2); drawLesson(c, lesson, mine(), pal); return pic;
 }
 function card(title, text, main, go, also, pic) {
   const h = document.createElement('h2'), p = document.createElement('p'), box = document.createElement('div'), first = button(main, go, true);
-  h.textContent = title; p.textContent = text; box.className = 'also'; box.append(...also.map(([t, f]) => button(t, f)));
+  h.textContent = title; p.textContent = text; h.id = 'card-title'; p.id = 'card-text'; box.className = 'also'; box.append(...also.map(([t, f]) => button(t, f)));
   // A key still held from the battle must not press the button.
   const at = performance.now(); first.addEventListener('keydown', e => { if (e.key !== 'Tab' && (e.repeat || performance.now() - at < 500)) e.preventDefault(); });
   $('card').classList.remove('tabbed'); $('card').replaceChildren(h, ...(pic ? [pic] : []), p, first, box); $('card').hidden = false; first.focus({ preventScroll: true });
 }
 function pause() {
   if (!live()) return; const was = mode, { name, tip } = MAPS[level]; mode = 'paused'; letGo();
-  card('Paused', `${name}. ${tip}`, 'Keep going', () => { mode = was; $('card').hidden = true; $('play').focus({ preventScroll: true }); }, [['Start again', () => begin(level)], ['All ponds', ponds]]);
+  card('Paused', `${name}. ${tip}`, 'Keep going', () => { mode = was; $('card').hidden = true; $('play').focus({ preventScroll: true }); }, [['Start again', () => begin(level, true)], ['All ponds', ponds]]);
   const esc = document.createElement('kbd'); esc.textContent = 'Esc'; esc.setAttribute('aria-hidden', 'true'); $('card').querySelector('.main').append(esc);
 }
 /** A new boat, shown as a shadow until its padlock opens. Then it shines, with a shower of drops. */
@@ -141,18 +177,18 @@ function prize(boat) {
   return box;
 }
 function finish() {
-  mode = 'done'; const again = () => begin(level), n = battle.banks;
+  mode = 'done'; const again = () => begin(level, true), n = battle.banks;
   if (battle.over === 'lost') { noise({ type: 'lost' }); card('Soaked', battle.own ? `Sunk by your own ${battle.own}!` : `${battle.foes.length} still afloat.`, 'Try again', again, [['All ponds', ponds]]); return; }
   const got = wins(), before = won(); if (n > (got[level] ?? -1)) store.set('localStorage', 'pib-ponds', { ...got, [level]: n });
   const boat = BOATS.find(b => b.wins > before && earned(b)), deep = level === DOZEN - 1 && got[level] === undefined;
   noise({ type: boat ? 'unlock' : 'won' });
-  const text = [boat ? `You earned the ${boat.name}!` : `${Math.round(battle.t)} seconds, ${shots(n)}.`, deep && 'Stage 2 is open!'].filter(Boolean).join(' '), pic = boat && prize(boat), title = boat ? 'New boat!' : 'Pond cleared';
+  const text = [boat ? `You earned the ${boat.name}!` : `${Math.round(battle.t)} seconds.`, deep && 'Stage 2 is open!'].filter(Boolean).join(' '), pic = boat ? prize(boat) : n > 0 && stars(n), title = boat ? 'New boat!' : 'Pond cleared';
   if (level === MAPS.length - 1) card('The pond is yours', text, 'All ponds', ponds, [['Play again', again]], pic);
   else card(title, text, 'Next pond', () => begin(level + 1), [['Play again', again], ['All ponds', ponds]], pic);
 }
 function tally() {
   let html = '';
-  if (battle) {
+  if (battle && mode !== 'meet') {
     const left = MAX_PEBBLES - battle.out(battle.me), urchins = MAX_URCHINS - battle.urchins.filter(u => u.mine).length, n = battle.foes.length;
     html = `<span class="sr">${n} to sink</span>${row(left, MAX_PEBBLES, '●')}${row(urchins, MAX_URCHINS, '✹')}<span aria-hidden="true">${n} to sink</span>`;
   }
@@ -185,7 +221,7 @@ const SHOWS = {
   skip: e => ring(e, 12), plop: e => ring(e, 12), drop: e => ring(e, 26), surface: e => ring(e, 26), warp: e => { ring(e, 24); ring(e.from, 24); },
   clack: e => spray(e, 6, '#fff', 110, 2.5), knock: e => spray(e, 4, '#d9a05e', 80, 3.5), smash: e => spray(e, 12, '#d9a05e', 130, 5), leaf: e => spray(e, 6, '#35a060', 120, 5),
   leap: e => ring(e, 26), land: e => { ring(e, 34); spray(e, 8, '#fff', 110, 4); }, clang: e => { ring(e, 14, '#a9c0ff'); spray(e, 5, '#a9c0ff', 120, 2.5); }, daze: e => { ring(e, 34, '#a9c0ff'); spray(e, 10, '#ffc93c', 130, 3.5); }, build: e => spray(e, 7, '#d9a05e', 90, 3.5),
-  hit: struck, sink: struck, bank: e => bits.push({ x: e.x, y: e.y - 30, say: 'Bank shot!', t: 0, long: 1.1 }),
+  hit: struck, sink: struck, bank: e => { ring(e, 46, '#ffc93c'); bits.push({ x: e.x, y: e.y - 34, star: true, t: 0, long: .9 }); },
   blast: e => { ring(e, BLAST); ring(e, BLAST * .6, '#fff'); spray(e, 24, '#fff', 210, 6); spray(e, 8, '#ffc93c', 150, 5); shake = Math.max(shake, .25); },
 };
 function react(e) {
@@ -207,7 +243,8 @@ function drawAim(c, b) {
 function drawWake(c, k, pal) { const f = k.t / .9; c.globalAlpha = (1 - f) * .3; c.fillStyle = pal.foam; c.beginPath(); c.ellipse(k.x, k.y, k.r * (.45 + f * .5), k.r * (.28 + f * .3), 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
 function drawBit(c, p) {
   const k = p.t / p.long; c.globalAlpha = 1 - k;
-  if (p.say) { c.font = '22px Bagel, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = '#0d3742'; c.strokeText(p.say, p.x, p.y); c.fillStyle = '#ffc93c'; c.fillText(p.say, p.x, p.y); }
+  // Pops up, holds, then fades.
+  if (p.star) { const s = Math.min(1, k * 6); c.globalAlpha = Math.min(1, (1 - k) * 3); c.save(); c.translate(p.x, p.y); c.rotate(-TAU / 4); c.scale(1.25 * s, 1.25 * s); c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#0d3742'; c.stroke(STAR); c.fillStyle = '#ffc93c'; c.fill(STAR); c.restore(); }
   else if (p.ring) { c.strokeStyle = p.col; c.lineWidth = 4 * (1 - k) + 1; c.beginPath(); c.arc(p.x, p.y, p.ring * (.3 + .7 * (1 - (1 - k) ** 3)), 0, TAU); c.stroke(); }
   else { c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r * (1 - k * .5), 0, TAU); c.fill(); }
   c.globalAlpha = 1;
@@ -250,7 +287,7 @@ const scene = {
   update(w, dt) {
     if (mode === 'paused') return; clock += dt;
     shake = Math.max(0, shake - dt);
-    for (const p of bits) { p.t += dt; if (p.say) p.y -= dt * 26; else if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; } }
+    for (const p of bits) { p.t += dt; if (p.star) p.y -= dt * 14; else if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; } }
     bits = bits.filter(p => p.t < p.long); if (!battle) return;
     for (const k of wakes) k.t += dt; wakes = wakes.filter(k => k.t < .9);
     if (mode === 'play') for (const o of [battle.me, ...battle.foes]) if (Math.hypot(o.vx, o.vy) > 40 && !(o.under > .5) && !o.leap && (o.trail = (o.trail ?? 0) - dt) <= 0) { o.trail = .07; wakes.push({ x: o.x, y: o.y + 6, r: o.r, t: 0 }); }

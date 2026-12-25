@@ -2,22 +2,25 @@
 import { TAU, clamp, lerp, angleTo } from './math.js';
 
 export const CELL = 40, BOAT = 17, BLAST = 78, MAX_PEBBLES = 3, MAX_URCHINS = 2, SPEED = 130, SHOT = 170, SKIPS = 1, FUSE = 6, APART = 95;
-export const LETTER = { d: 'duck', c: 'crab', t: 'tug', s: 'swan', o: 'otter', u: 'diver', w: 'walrus', g: 'frog', f: 'puffer', h: 'hermit', e: 'heron', b: 'beaver', k: 'kraken' };
+export const LETTER = { d: 'duck', c: 'crab', t: 'croc', s: 'swan', o: 'otter', u: 'diver', w: 'walrus', g: 'frog', f: 'puffer', h: 'hermit', e: 'heron', b: 'beaver', k: 'kraken' };
 const FLOW = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };
+/* How much faster a shot goes with a current, and slower against it. Straight across, it makes no difference. */
+const CARRY = .45;
 /* Seconds between the points at which a pebble's path is looked at. */
 const LOOK = .055;
 const NEAR8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /* speed; the pebble's speed; seconds between throws; most pebbles out at once; the distance it likes to keep;
    how far off its throws are; how often it sees a pebble coming; how many banked throws it considers each look; how much it leads a moving boat.
-   A `tough` one can't be sunk by its friends' shots, which fly over it. */
+   A `tough` one can't be sunk by its friends' shots, which fly over it, and a `sure` one can't be hurt by its own. */
 export const KINDS = {
   duck: { hp: 1, speed: 45, shot: 185, gap: [2.9, 4.3], most: 1, range: 250, off: .13, dodge: .08, bank: 5, lead: .3 },
   crab: { hp: 1, speed: 0, shot: 195, gap: [2.6, 3.9], most: 2, range: 300, off: .07, dodge: 0, bank: 14, lead: .5, tough: true },
-  tug: { hp: 1, speed: 65, shot: 205, gap: [2.1, 3.2], most: 2, range: 190, off: .1, dodge: .18, bank: 8, lead: .5 },
+  // `pair` is how soon a second shot follows the first, aimed afresh.
+  croc: { hp: 1, speed: 65, shot: 205, gap: [2.1, 3.2], most: 2, range: 190, off: .1, dodge: .18, bank: 8, lead: .5, pair: .3, sure: true },
   swan: { hp: 1, speed: 75, shot: 235, gap: [2.9, 4.1], most: 1, range: 290, off: .12, dodge: .2, bank: 4, lead: .6, tough: true },
   otter: { hp: 1, speed: 74, shot: 195, gap: [2.9, 4.2], most: 1, range: 210, off: .11, dodge: .2, bank: 7, lead: .4, urchins: 2 },
   diver: { hp: 1, speed: 61, shot: 205, gap: [3, 4.3], most: 1, range: 230, off: .08, dodge: .18, bank: 8, lead: .6, dives: true, tough: true },
-  walrus: { hp: 4, speed: 43, shot: 200, gap: [3.9, 5.2], most: 6, range: 260, off: .06, dodge: .1, bank: 8, lead: .5, fan: 3, r: 25, tough: true },
+  walrus: { hp: 4, speed: 43, shot: 200, gap: [4.7, 6.2], most: 6, range: 260, off: .06, dodge: .1, bank: 8, lead: .5, fan: 3, r: 25, tough: true, sure: true },
   // Only in the second dozen. Each has a trick of its own: `leaps` is how far it can go in one, over anything, and `sinks` that it goes underwater.
   frog: { hp: 1, speed: 0, shot: 205, gap: [1.6, 2.5], most: 2, range: 220, off: .08, dodge: .4, bank: 8, lead: .5, leaps: 260, tough: true },
   // `ring` is how many spines it throws at once, all round.
@@ -28,7 +31,7 @@ export const KINDS = {
   heron: { hp: 1, speed: 0, shot: 380, gap: [2, 3], most: 2, range: 320, off: 0, dodge: 0, bank: 24, lead: .6, skips: 2, marks: .8 },
   // `builds` is how many crates of its own it keeps standing.
   beaver: { hp: 1, speed: 66, shot: 205, gap: [2.4, 3.5], most: 2, range: 230, off: .09, dodge: .18, bank: 8, lead: .5, builds: 3 },
-  kraken: { hp: 6, speed: 42, shot: 200, gap: [2.2, 3.2], most: 10, range: 250, off: .06, dodge: .08, bank: 8, lead: .5, fan: 3, ring: 10, r: 26, leaps: 420, sinks: true },
+  kraken: { hp: 6, speed: 42, shot: 200, gap: [2.2, 3.2], most: 10, range: 250, off: .06, dodge: .08, bank: 8, lead: .5, fan: 3, ring: 10, r: 26, leaps: 420, sinks: true, sure: true },
 };
 /* Seconds a leap takes, and seconds spent swelling before a ring of spines. */
 const LEAP = .85, SWELL = .85;
@@ -36,8 +39,8 @@ const LEAP = .85, SWELL = .85;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** A pebble as it leaves a boat, thrown at angle `a`. */
 export const launch = (o, a, shot, skips = o.k?.skips ?? SKIPS) => { const ux = Math.cos(a), uy = Math.sin(a); return { x: o.x + ux * (o.r + 9), y: o.y + uy * (o.r + 9), vx: ux * shot, vy: uy * shot, skips }; };
-/** Does this shot fly over this boat? Its own can still sink it. */
-const unharmed = (o, p) => !!o.k?.tough && !p.mine && p.by !== o;
+/** Does this shot fly over this boat? */
+const unharmed = (o, p) => p.by === o ? !!o.k?.sure : !!o.k?.tough && !p.mine;
 /** Half beaten, a boss speeds up. */
 export const roused = f => f.k.hp > 1 && f.hp * 2 <= f.k.hp;
 /** Where a boat is going, or where it is if it's staying. */
@@ -76,13 +79,13 @@ export class Battle {
   skim(p, dt) {
     const v = Math.hypot(p.vx, p.vy), n = Math.ceil(v * dt / 5), h = dt / n; let skipped = false;
     for (let i = 0; i < n; i++) {
-      const nx = p.x + p.vx * h, ny = p.y + p.vy * h; let hit = -2;
+      const f = FLOW[this.at(p.x, p.y)], go = f ? h * (1 + CARRY * (p.vx * f[0] + p.vy * f[1]) / v) : h, nx = p.x + p.vx * go, ny = p.y + p.vy * go; let hit = -2;
       if (this.stops(nx, p.y)) { hit = this.index(nx, p.y); p.vx = -p.vx; } else p.x = nx;
       if (this.stops(p.x, ny)) { hit = this.index(p.x, ny); p.vy = -p.vy; } else p.y = ny;
       if (hit !== -2) { if (this.cells[hit] === 'x') return { crate: hit }; if (p.skips-- <= 0) return { end: true }; skipped = true; }
       const here = this.index(p.x, p.y);
       if (this.cells[here] !== '@') p.warped = false;
-      else if (!p.warped) { const from = this.mid(here), to = this.mid(this.whirls.find(w => w !== here)); p.x += to.x - from.x; p.y += to.y - from.y; p.warped = true; return { warp: true }; }
+      else if (!p.warped) { const from = this.mid(here), to = this.mid(this.whirls.find(w => w !== here)); p.x += to.x - from.x; p.y += to.y - from.y; p.warped = true; return { warp: true, skipped }; }
     }
     return skipped ? { skipped } : null;
   }
@@ -92,7 +95,7 @@ export class Battle {
     for (let t = 0; t < 2.6; t += .025) {
       const out = this.skim(p, .025); if (out?.end || out?.crate !== undefined) return -1;
       const l = Math.min(t, .9) * lead; if (Math.hypot(target.x + target.vx * l - p.x, target.y + target.vy * l - p.y) < 15) return t;
-      for (const f of friends) if ((f === who ? t > .3 : !f.k?.tough) && dist(f, p) < f.r + 9) return -1;
+      for (const f of friends) if ((f === who ? t > .3 && !f.k?.sure : !f.k?.tough) && dist(f, p) < f.r + 9) return -1;
     }
     return -1;
   }
@@ -111,7 +114,7 @@ export class Battle {
   /** Would a pebble on this lane touch the thrower or a friend at any point, where they are now or where they are heading? */
   strays(o, lane, friends) {
     return lane.some((p, i) => friends.some(f => {
-      if (f === o) return i > 8 && dist(f, p) < f.r + 9; if (f.k.tough) return false; const t = Math.min(i * .025, .6);
+      if (f === o) return i > 8 && !f.k.sure && dist(f, p) < f.r + 9; if (f.k.tough) return false; const t = Math.min(i * .025, .6);
       return dist(f, p) < f.r + 9 || Math.hypot(f.x + f.vx * t - p.x, f.y + f.vy * t - p.y) < f.r + 12;
     }));
   }
@@ -142,7 +145,7 @@ export class Battle {
   out(o) { return this.pebbles.reduce((n, p) => n + (p.by === o), 0); }
   throwPebble(o, a, shot, skips) {
     const p = launch(o, a, shot, skips), mine = !!o.me, fast = shot > 300; if (this.stops(p.x, p.y)) return false;
-    this.pebbles.push({ ...p, id: ++this.ids, by: o, mine, age: 0, ahead: [] }); o.kick = 1; this.tell('throw', p.x, p.y, { mine, fast }); return true;
+    this.pebbles.push({ ...p, id: ++this.ids, by: o, mine, age: 0, ahead: [] }); o.kick = 1; this.tell('throw', p.x, p.y, { mine, fast, kind: o.kind }); return true;
   }
   /** Would a shot that never bounces miss every friend? */
   spares(o, a, shot) {
@@ -155,12 +158,13 @@ export class Battle {
   layUrchin(o) { this.urchins.push({ x: o.x, y: o.y, by: o, mine: !!o.me, t: 0 }); this.tell('drop', o.x, o.y, { mine: !!o.me }); }
   /** `own` is what sank you, if it was yours: a shot or an urchin. */
   hurt(o, own) {
-    if (o.safe > 0 || o.hp <= 0) return; o.hp--; o.safe = o.me ? 1.6 : .25; this.tell(o.hp > 0 ? 'hit' : 'sink', o.x, o.y, { mine: !!o.me, kind: o.kind });
+    if (o.safe > 0 || o.hp <= 0) return; o.hp--; o.safe = o.me ? 1.6 : .25; this.tell(o.hp > 0 ? 'hit' : 'sink', o.x, o.y, { mine: !!o.me, kind: o.kind }); if (o.k && roused(o) && o.hp > 0 && (o.hp + 1) * 2 > o.k.hp) this.tell('rouse', o.x, o.y, { kind: o.kind });
     if (o.me && o.hp <= 0) { this.over ??= 'lost'; this.own = own; }
   }
-  burst(u) {
+  /** `mine` is whether you set it off. An enemy's blast spares its friends unless you did. */
+  burst(u, mine = u.mine) {
     if (u.gone) return; u.gone = true; this.tell('blast', u.x, u.y);
-    for (const o of [this.me, ...this.foes]) if (!o.leap && dist(o, u) < BLAST + o.r * .3) this.hurt(o, u.mine && o.me && 'urchin');
+    for (const o of [this.me, ...this.foes]) if (!o.leap && (o.me || mine) && dist(o, u) < BLAST + o.r * .3) this.hurt(o, mine && o.me && (u.mine ? 'urchin' : 'shot'));
     for (const i of [...this.crates.keys()]) if (dist(this.mid(i), u) < BLAST + 14) this.smash(i);
     this.cells.forEach((ch, i) => { const m = this.mid(i); if (ch === 'l' && dist(m, u) < BLAST) { this.cells[i] = '.'; this.tell('leaf', m.x, m.y); } });
     for (const q of this.urchins) if (!q.gone && dist(q, u) < BLAST) q.t = Math.max(q.t, FUSE - .15);
@@ -217,7 +221,7 @@ export class Battle {
       if (o.safe > 0) this.tell('plop', p.x, p.y); else if (p.mine && p.hops && !o.me) { this.banks++; this.tell('bank', o.x, o.y); }
       this.hurt(o, p.by === o && 'shot'); return;
     }
-    const u = this.urchins.find(u => !u.gone && u.t > .15 && dist(u, p) < 16); if (u) { p.gone = true; this.burst(u); }
+    const u = this.urchins.find(u => !u.gone && u.t > .15 && dist(u, p) < 16); if (u) { p.gone = true; this.burst(u, u.mine || p.mine); }
   }
 
   /** Where every pebble will be over the next moments, skips and whirlpools included. */
@@ -273,7 +277,8 @@ export class Battle {
       if (s > most) { most = s; best = i; }
     }
     if (best !== null) f.path = this.way(this.index(f.x, f.y), best) ?? [];
-    if (dist(T, f) > 420) f.path = this.way(this.index(f.x, f.y), this.index(T.x, T.y))?.slice(0, 6) ?? f.path;
+    // Far off, it heads straight for you, unless a friend is already in front.
+    if (dist(T, f) > 420 && !this.foes.some(o => o !== f && dist(o, f) < 200 && dist(o, T) < dist(f, T))) f.path = this.way(this.index(f.x, f.y), this.index(T.x, T.y))?.slice(0, 6) ?? f.path;
   }
   /** Picks an open square to leap to: the right distance off and away from everyone. */
   leapTo(f) {
@@ -285,12 +290,12 @@ export class Battle {
       for (const u of this.urchins) if (dist(u, m) < 110) s -= 4;
       if (s > most) { most = s; best = m; }
     }
-    if (best) { f.leap = { from: { x: f.x, y: f.y }, to: best, t: 0 }; f.path = []; f.vx = f.vy = 0; this.tell('leap', f.x, f.y, { sinks: f.k.sinks }); }
+    if (best) { f.leap = { from: { x: f.x, y: f.y }, to: best, t: 0 }; f.path = []; f.vx = f.vy = 0; this.tell('leap', f.x, f.y, { sinks: f.k.sinks, kind: f.kind }); }
   }
   /** Out of everyone's reach until it comes down. */
   glide(f, dt) {
     const l = f.leap; l.t = Math.min(1, l.t + dt / LEAP); f.x = lerp(l.from.x, l.to.x, l.t); f.y = lerp(l.from.y, l.to.y, l.t);
-    if (l.t === 1) { f.leap = null; f.hop = lerp(2.4, 4, this.rand()) * (f.k.sinks ? 1.6 : 1); this.tell('land', f.x, f.y); }
+    if (l.t === 1) { f.leap = null; f.hop = lerp(2.4, 4, this.rand()) * (f.k.sinks ? 1.6 : 1); this.tell('land', f.x, f.y, { kind: f.kind }); }
   }
   /** Puts a crate between itself and you, if there's room. Did it? */
   putCrate(f) {
@@ -305,7 +310,7 @@ export class Battle {
       if ((f.swell -= dt) > 0) return;
       for (let i = 0; i < k.ring; i++) { const a = f.aim + i * TAU / k.ring; if (this.spares(f, a, k.shot)) this.throwPebble(f, a, k.shot, 0); }
       f.cool = lerp(...k.gap, this.rand()); f.ringing = !k.fan;
-    } else if (f.cool <= 0 && this.t > 1.2 && this.me.hp > 0 && !this.out(f) && dist(f, this.known) < 330) { f.swell = SWELL; this.tell('swell', f.x, f.y); }
+    } else if (f.cool <= 0 && this.t > 1.2 && this.me.hp > 0 && !this.out(f) && dist(f, this.known) < 330) { f.swell = SWELL; this.tell('swell', f.x, f.y, { kind: f.kind }); }
   }
   command(f, dt) {
     const k = f.k, pace = roused(f) ? 1.5 : 1; f.cool -= dt * pace; f.safe -= dt; f.look -= dt; f.plan -= dt; f.up -= dt; f.open -= dt;
@@ -328,9 +333,10 @@ export class Battle {
       else if (k.marks) { f.aim = f.want; f.lane = this.lane(f, f.aim, k.shot); f.mark = f.second ? k.marks * .6 : k.marks; this.tell('mark', f.x, f.y); }
       else {
         const angles = Array.from({ length: fan }, (_, i) => f.aim + (i - (fan - 1) / 2) * .24 + (this.rand() - .5) * 2 * k.off); f.ready = false;
-        if (fan > 1 && angles.some(a => this.returns(f, a, k.shot))) return;
+        if (fan > 1 && !k.sure && angles.some(a => this.returns(f, a, k.shot))) return;
+        if (angles.some(a => this.strays(f, this.lane(f, a, k.shot), this.foes))) return;
         for (const a of angles) this.throwPebble(f, a, k.shot);
-        f.cool = lerp(...k.gap, this.rand()); f.ringing = !!k.ring; if (k.opens) f.open = k.opens;
+        f.second = !!k.pair && !f.second; f.cool = f.second ? k.pair : lerp(...k.gap, this.rand()); f.ringing = !!k.ring; if (k.opens) f.open = k.opens;
       }
     }
     if (k.dives) f.under = clamp(f.under + (f.up > 0 ? -dt * 5 : dt * 2.5));
