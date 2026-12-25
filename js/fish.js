@@ -18,10 +18,10 @@ const F = (id, name, note, base, back, o, draw) => ({
 });
 /** How rare each kind is: its name, and how many in 100 of the fish that swim in. */
 export const TIERS = {
-  common: ['Common', 55],
-  uncommon: ['Uncommon', 33],
-  rare: ['Rare', 10],
-  legendary: ['Legendary', 2],
+  common: ['Common', 40],
+  uncommon: ['Uncommon', 35],
+  rare: ['Rare', 20],
+  legendary: ['Legendary', 5],
   mystery: ['Mystery'],
 };
 /* `visits` marks the ones that come on a timer of their own, and holds the shortest and longest wait in seconds. */

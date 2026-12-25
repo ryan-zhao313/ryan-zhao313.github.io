@@ -39,7 +39,7 @@ let fish = [],
 
 /** How far down fish may swim and lines may land, clear of the caption. */
 const deepest = w => Math.min(w.floor - 12, w.H - 78 / w.scale);
-const crowd = w => (w.small ? 5 : w.H * w.scale < 520 ? 7 : 11);
+const crowd = w => (w.small ? 8 : w.H * w.scale < 520 ? 7 : 11);
 const inLake = (w, x, y) => w.landAt(x, y) < -0.09 && Math.hypot((x - boat.x) / 104, (y - boat.y + 14) / 72) > 1;
 function pickSpecies(w) {
   const out = FISH.filter(
