@@ -4,6 +4,12 @@
 
 Improve both games, Put It Back and Paper Fleet, on branch `swarm`, for the phone first and the laptop second. Paper Fleet is for laptops only. There is no build step and no packages: plain HTML, CSS and JavaScript. Old saves (the `pib-*` keys) must keep working. `main` is the live site and isn't touched. Many settings are deliberate, so read the git log and the comments before changing a number.
 
+## Where it stands
+
+Everything below marked done is on `swarm`, checked and pushed. Nothing is on `main`: the owner decides when it goes live. A fresh tester then played it all. What that turned up is fixed too: small knocks of the mouse no longer take the aim, self-aim leaves bank shots to the player, and the Tarn's sky fits a small phone held sideways.
+
+Still open: **H1**, how forgiving the Tarn's throw is (the owner's call), and **S11**, the paper boat with storage blocked (rare).
+
 ## Ranked findings
 
 Ranked by effect on the player divided by effort. Everything was measured in an emulated browser, not on a real iPhone. Bot results compare ponds or settings with each other. They do not predict how a person will do.
@@ -84,6 +90,7 @@ Decisions for the owner:
 
 To try on a real iPhone:
 
+- The Tarn: finish a picture and press "Put it in the sky". Is it smooth, and are the names easy to tap?
 - Safari's bars and the notch, in both directions.
 - Turning the phone while reeling a fish.
 - Many Book visits in one session: no blank pictures and no reload.

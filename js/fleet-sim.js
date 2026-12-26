@@ -114,17 +114,15 @@ export class Battle {
     }
     return hit ? 3 : 1;
   }
-  /** Where your boat throws when nobody aims for it: at the nearest one in plain view, or else off a bounce, or else past an island in a way that never comes back. It keeps to its answer while that still holds, so it can be asked at every step. */
+  /** Where your boat throws when nobody aims for it: at the nearest one in plain view, or else towards the nearest in a way that never comes back. Bank shots are left for you to find. It keeps to its answer while that still holds, so it can be asked at every step. */
   selfAim() {
-    const me = this.me, was = this.guess ??= { bank: null, off: 0, next: 0, side: 1 }, to = f => Math.atan2(f.y - me.y, f.x - me.x), near = [...this.foes].sort((a, b) => dist(a, me) - dist(b, me)); if (!near.length) return me.aim;
+    const me = this.me, was = this.guess ??= { off: 0, side: 1 }, to = f => Math.atan2(f.y - me.y, f.x - me.x), near = [...this.foes].sort((a, b) => dist(a, me) - dist(b, me)); if (!near.length) return me.aim;
     const seen = near.filter(f => !f.leap && this.clear(me, f)); let risky;
     // A touch off the middle still hits, and a miss then comes back beside you.
     for (const f of seen) for (const k of [0, .5, 1, -.5, -1]) {
-      const a = to(f) + was.side * k * Math.asin(Math.min(1, (f.r - 4) / dist(f, me))), n = this.fate(a); if (n === 3) { if (k < 0) was.side = -was.side; was.bank = null; return a; } if (n === 2) risky ??= a;
+      const a = to(f) + was.side * k * Math.asin(Math.min(1, (f.r - 4) / dist(f, me))), n = this.fate(a); if (n === 3) { if (k < 0) was.side = -was.side; return a; } if (n === 2) risky ??= a;
     }
     if (risky !== undefined) return risky;
-    if (was.bank !== null && this.fate(was.bank) === 3) return was.bank; was.bank = null;
-    if (this.t >= was.next) { was.next = this.t + .25; for (let i = 0; i < 40 && was.bank === null; i++) { const a = to(near[0]) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TAU / 40; if (this.fate(a) === 3) was.bank = a; } if (was.bank !== null) return was.bank; }
     const a = to(near[0]); if (this.fate(a + was.off)) return a + was.off;
     for (let i = 0; i < 40; i++) { const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TAU / 40; if (this.fate(a + off)) { was.off = off; return a + off; } } return a;
   }

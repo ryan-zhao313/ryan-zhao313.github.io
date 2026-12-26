@@ -17,7 +17,9 @@ export const kept = (have = book.all()) => SHAPES.filter(s => have[s.id]);
 /** Who has come up to look: the dog, then animals you have walked home, one for every couple of pictures. */
 function watchers(w, have = book.all()) {
   const n = kept(have).length,
-    met = HERD.filter(h => have[h.id]);
+    met = rng(41)
+      .shuffle(HERD)
+      .filter(h => have[h.id]);
   return n ? [{ dog: dogToday(w.day.seed) }, ...met.slice(0, Math.floor(n / EACH)).map(sp => ({ sp }))] : [];
 }
 /** Somebody this picture brought up the hill, or null. Asked once the picture is in the book. */
@@ -87,7 +89,7 @@ export function layoutSky(w) {
     n = SHAPES.length,
     top = 74 / w.scale,
     L = w.small || !w.tall ? 62 : 84;
-  hill = w.floor - (w.tall ? 34 : w.H * w.scale < 520 ? 74 : 104) / w.scale;
+  hill = w.floor - (w.tall ? 34 : w.floor < w.H ? 2 : w.H * w.scale < 520 ? 74 : 104) / w.scale;
   const deep = hill - L * 0.95 - top,
     wide = w.W - 28 / w.scale;
   let best = null;
