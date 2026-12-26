@@ -8,7 +8,7 @@ Improve both games, Put It Back and Paper Fleet, on branch `swarm`, for the phon
 
 Everything below marked done is on `swarm`, checked and pushed. Nothing is on `main`: the owner decides when it goes live. A fresh tester then played it all. What that turned up is fixed too: small knocks of the mouse no longer take the aim, self-aim leaves bank shots to the player, and the Tarn's sky fits a small phone held sideways.
 
-Still open: **H1**, how forgiving the Tarn's throw is (the owner's call), and **S11**, the paper boat with storage blocked (rare).
+Partly done: **H1**, as fast stars are pulled a little less, at the owner's request. Still open: **S11**, the paper boat with storage blocked (rare).
 
 ## Ranked findings
 
@@ -30,7 +30,6 @@ Ranked by effect on the player divided by effort. Everything was measured in an 
 | H1 | On small phones the Tarn needs no aim. At 375x553 about 80 to 85% of careless throws land. | Put It Back | partly: aim does matter on bigger screens (402x874: about 55 to 60% careless, 86 to 89% aimed. Laptop: 37% and 100%) | A slightly weaker pull on small screens only. A pull of 60 instead of 95 also stops H5 at 375, but aimed throws fall from 89% to 74% there and 89% to 78% at 402. That may be too harsh for a calm game. | to do |
 | H2 | The Tarn has only 10 pictures and nothing to earn, so it is used up in one short sitting. | Put It Back | confirmed (the five minutes is bot time) | More to do there. This belongs under "Two additions". | done |
 | H8 | The golden fish needs at least 150 s in one stay. Changing page or pressing New day starts its wait again. | Put It Back | confirmed | Keep the time left in sessionStorage. Memory isn't enough, because each visit runs the script afresh. This makes the fish a little more common. | done |
-| H6 | The aim dots miss by about 25 to 50 px in the middle case, and by over 130 px in one throw in ten, because gaps bend the path. | Put It Back | confirmed, but the error usually helps the player | Ring the gap that will catch the star, or run the real step forward. | done |
 | F7 | Leapfrog (pond 20) is a spike for beginners: 8 to 11% against 39% and 26% next door. Able play wins 52 to 57%, much like other hard ponds. | Paper Fleet | confirmed, but most suggested fixes don't work | See trap 10. | done |
 | H4 | At 375x553 the pond can sit right by the gate. None at bigger sizes. | Put It Back | partly: only very close ponds look harmful | See trap 11. | done |
 | S4 | The Book runs under the notch when sideways. | shared | confirmed with simulated insets | Add the safe area to the side padding, both sides. | done |
@@ -58,6 +57,7 @@ Ranked by effect on the player divided by effort. Everything was measured in an 
 
 ## Dropped, and why
 
+- **H6, aiming dots that bend towards the gap, and a glowing gap.** Built, but the owner didn't like it. The dots are straight again, as before. Instead, gaps pull a fast star about a third less, and fully once it slows down (`drift` in `js/stars.js`).
 - **F1, F2, F3 and F10, Paper Fleet on a phone.** The owner decided: Paper Fleet is made for keys and a mouse and stays closed on phones. Don't open it, and don't add touch controls or turned ponds. `tests/saves.mjs` checks that a phone is sent back to the home page.
 - **A fold-flat dodge for Paper Fleet.** The owner turned it down: it makes the game too complicated. Keep Paper Fleet's controls as they are.
 - **S8, Forget keeps unlocks.** Looks intended: the Book and the unlock counts are saved apart. Losing friends would be harsher. A word on the button is enough, if anything.
@@ -86,7 +86,7 @@ Playwright has to be installed globally. Nothing is added to the repo.
 
 Decisions for the owner:
 
-- Whether the Tarn should ask for more aim, or stay forgiving.
+- Whether the Tarn's softer pull feels right.
 
 To try on a real iPhone:
 

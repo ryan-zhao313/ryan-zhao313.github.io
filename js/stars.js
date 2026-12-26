@@ -17,7 +17,6 @@ let shape,
   flash = 0,
   fresh = false,
   carded = false,
-  aimed = null,
   top = 0,
   low = 0,
   box = {},
@@ -56,10 +55,11 @@ function deal(w) {
   }));
   w.hint(round === 1 ? 'Pull a star back, then let go to fling it into a gap.' : 'A few more have fallen.');
 }
-/** Moves a loose star on a little, and returns the gap that caught it, if one did. Gaps only pull a star that has been thrown, or knocked by one that was, so nothing sets itself. Aiming runs this ahead with `heard` off, so the dots show where the star really goes. */
-function drift(w, s, dt, heard) {
+/** Moves a loose star on a little, and returns the gap that caught it, if one did. Gaps only pull a star that has been thrown, or knocked by one that was, so nothing sets itself. The pull is a little weaker on a star going fast, and all there once it slows down. */
+function drift(w, s, dt) {
   const v = Math.hypot(s.vx, s.vy),
-    drag = Math.exp(-dt * 1.35);
+    drag = Math.exp(-dt * 1.35),
+    pull = lerp(1, 0.65, clamp((v - 160) / 340));
   s.vx *= drag;
   s.vy *= drag;
   s.spin += v * dt * 0.012;
@@ -70,11 +70,11 @@ function drift(w, s, dt, heard) {
           dy = g.y - s.y,
           d = Math.hypot(dx, dy) || 1;
         if (d < 95) {
-          const f = (1 - d / 95) * 2100;
+          const f = (1 - d / 95) * 2100 * pull;
           s.vx += (dx / d) * f * dt;
           s.vy += (dy / d) * f * dt;
-          s.vx *= 1 - dt * 3;
-          s.vy *= 1 - dt * 3;
+          s.vx *= 1 - dt * 3 * pull;
+          s.vy *= 1 - dt * 3 * pull;
         }
         if (d < 26 && v < 560) return g;
       }
@@ -83,7 +83,7 @@ function drift(w, s, dt, heard) {
   s.hop += v * dt;
   if (s.hop > 58) {
     s.hop = 0;
-    if (heard && v > 60) {
+    if (v > 60) {
       w.splash(s.x, s.y, 13, clamp(v / 500, 0.25, 1.1));
       if (v > 200) sound.fx('skip');
     }
@@ -94,7 +94,7 @@ function drift(w, s, dt, heard) {
     if (into > 0) {
       s.vx -= gx * into * 1.7;
       s.vy -= gy * into * 1.7;
-      if (heard) sound.fx('knock');
+      sound.fx('knock');
     }
     s.x -= gx * 3;
     s.y -= gy * 3;
@@ -106,22 +106,6 @@ function drift(w, s, dt, heard) {
   }
   return null;
 }
-/** How the star in hand would fly if let go now: the way it takes, as x, y, x, y, up to the gap that catches it or the first star it hits. */
-function foresee(w, vx, vy) {
-  const s = { ...held, vx, vy, thrown: true },
-    way = [s.x, s.y];
-  for (let i = 0; i < 300; i++) {
-    const g = drift(w, s, 1 / 60);
-    if (g) {
-      way.push(g.x, g.y);
-      return { way, into: g };
-    }
-    way.push(s.x, s.y);
-    if (stars.some(q => meets(s, q) && (q.x - s.x) * s.vx + (q.y - s.y) * s.vy > 0)) break;
-  }
-  return { way, into: null };
-}
-const meets = (s, q) => q !== held && !q.set && q.born >= 0 && Math.hypot(q.x - s.x, q.y - s.y) < 32;
 /** How hard the star in hand is pulled back, and the speed that gives it. Too small a pull is no throw. */
 function throwing(w) {
   const dx = held.ox - w.pointer.x,
@@ -313,7 +297,7 @@ const scene = {
         continue;
       }
       if (s === held) continue;
-      const g = drift(w, s, dt, true);
+      const g = drift(w, s, dt);
       if (g) {
         put(w, s, g);
         continue;
@@ -382,40 +366,24 @@ const scene = {
       c.stroke();
     });
     c.setLineDash([]);
-    /* The gap that will catch the star in hand lights up. */
-    const go = held && throwing(w),
-      { way, into } = go ? foresee(w, go.vx, go.vy) : {};
-    aimed = into ?? null;
     gaps.forEach((g, i) => {
       if (g.full) return;
-      g.lit = lerp(g.lit ?? 0, g === aimed ? 1 : 0, Math.min(1, dt * 14));
       c.strokeStyle = 'rgba(214,230,255,.85)';
       c.lineWidth = 2;
       c.beginPath();
       c.arc(g.x, g.y, 17 + Math.sin(w.t * 2 + i) * 2.2, 0, TAU);
       c.stroke();
-      if (g.lit < 0.02) return;
-      c.globalAlpha = g.lit;
-      c.fillStyle = 'rgba(255,232,150,.32)';
-      c.fill();
-      c.strokeStyle = '#fff0b4';
-      c.lineWidth = 3.5;
-      c.stroke();
-      c.globalAlpha = 1;
     });
+    const go = held && throwing(w);
     if (go) {
       const { ux, uy, pull } = go,
-        n = way.length / 2 - 1;
-      let far = 0;
-      for (let i = 1; i <= n; i++) far += Math.hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]);
-      c.fillStyle = '#fff6cf';
-      for (let i = 1, k = 0, at = 0; i <= n && k < 16; i++) {
-        at += Math.hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]);
-        if (at < (far * (k + 1)) / 16 - 0.01) continue;
-        k = Math.floor((at / far) * 16 + 0.01);
-        c.globalAlpha = (1 - k / 16) * 0.9 + 0.1;
+        reach = (pull * 6.1) / 1.35;
+      for (let i = 1; i <= 16; i++) {
+        const k = i / 16;
+        c.globalAlpha = (1 - k) * 0.9 + 0.1;
+        c.fillStyle = '#fff6cf';
         c.beginPath();
-        c.arc(way[i * 2], way[i * 2 + 1], 4.4 - (k / 16) * 2.6, 0, TAU);
+        c.arc(held.x + ux * reach * k, held.y + uy * reach * k, 4.4 - k * 2.6, 0, TAU);
         c.fill();
       }
       c.globalAlpha = 0.55;
@@ -497,7 +465,6 @@ window.game.debug = () => ({
   done,
   shape: shape.id,
   gaps: gaps.map(g => ({ x: g.x, y: g.y, full: g.full })),
-  aimed: gaps.indexOf(aimed),
   carded,
   sky: { open: above.open, k: above.k, up: above.up?.k },
   stars: stars.map(s => ({ x: s.x, y: s.y, set: !!s.set, v: Math.hypot(s.vx, s.vy) })),
