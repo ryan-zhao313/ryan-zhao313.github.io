@@ -11,21 +11,21 @@ Ranked by effect on the player divided by effort. Everything was measured in an 
 | ID | What's wrong | Owner | Verdict | Fix | Status |
 |---|---|---|---|---|---|
 | S1 | Every visit to the Lake wipes the boat picked in Paper Fleet. Both save to `pib-boat`: the Lake a number, Fleet a name. | shared | confirmed | Give the Lake its own key in `js/boats.js`. Leave `pib-boat` to Fleet. An old number already falls back to the paper boat. | done |
-| F4 | On ponds 6, 12, 15 and 24 the first self-aimed throw sinks you if you stand still. 60 of 60 tries on each, and seen in the browser. With no enemy in view, about 1 blind throw in 7 comes back at you. | Paper Fleet | confirmed | With no clear view, look for a bounce that hits. If there is none, use an angle that doesn't come back. See trap 1. | to do |
+| F4 | On ponds 6, 12, 15 and 24 the first self-aimed throw sinks you if you stand still. 60 of 60 tries on each, and seen in the browser. With no enemy in view, about 1 blind throw in 7 comes back at you. | Paper Fleet | confirmed | With no clear view, look for a bounce that hits. If there is none, use an angle that doesn't come back. See trap 1. | done |
 | H5 | Stars set themselves before you touch anything: 8 of 30 skies at 375x553, 13 of 30 sideways, none at other sizes. | Put It Back | confirmed | Only pull stars that were thrown, or knocked by a thrown one. See trap 2. | done |
 | H7 | The Tarn caption stays at "That's one. 4 gaps left." until the end. | Put It Back | confirmed | Update it for each star, or drop the number. | done |
 | H3 | The card covers the picture you just finished: all of it at 375x553 and sideways, about two thirds at 402x874, most of it on a laptop. | Put It Back | confirmed | On the Tarn, use a low card with no picture. | done |
-| F6 | After a pause the battle moves again at once. | Paper Fleet | confirmed | Use the `ready` state for about 0.8 s. Set the mode and the wait directly. Don't call `ready()`, which starts the whole introduction again. | to do |
-| F9 | The pick screen never shows which ponds are won, or their stars. | Paper Fleet | confirmed | Show a tick and the saved stars. A saved 0 means won with no bank shots, so test for `undefined`. | to do |
+| F6 | After a pause the battle moves again at once. | Paper Fleet | confirmed | Use the `ready` state for about 0.8 s. Set the mode and the wait directly. Don't call `ready()`, which starts the whole introduction again. | done |
+| F9 | The pick screen never shows which ponds are won, or their stars. | Paper Fleet | confirmed | Show a tick and the saved stars. A saved 0 means won with no bank shots, so test for `undefined`. | done |
 | S3 | Turning the phone while reeling loses the fish, and the caption still says "Keep holding." | Put It Back | confirmed | Say the line slipped, but only if a line was out, because every resize runs this code. Keeping the fight going is better but bigger. | done |
-| F5 | A mouse left still for 2 seconds is ignored when you press Space. The dots show one line and the shot takes another. | Paper Fleet | confirmed, but the suggested fix is wrong | See trap 9. | to do |
+| F5 | A mouse left still for 2 seconds is ignored when you press Space. The dots show one line and the shot takes another. | Paper Fleet | confirmed, but the suggested fix is wrong | See trap 9. | done |
 | H9 | Finished star pictures are very faint in the Book by day (contrast 1.4 to 1). They are clear at night. | Put It Back | confirmed | Draw them on a small night-blue panel, in the grid and on the card that opens. | done |
 | S2 | Each Book visit keeps its 64 pictures in memory for good: 64 after one visit, 320 after five. Any crash is a guess. | shared | confirmed | When the page ends, stop the observer, set each canvas width to 0 and empty the list. | done |
 | H1 | On small phones the Tarn needs no aim. At 375x553 about 80 to 85% of careless throws land. | Put It Back | partly: aim does matter on bigger screens (402x874: about 55 to 60% careless, 86 to 89% aimed. Laptop: 37% and 100%) | A slightly weaker pull on small screens only. A pull of 60 instead of 95 also stops H5 at 375, but aimed throws fall from 89% to 74% there and 89% to 78% at 402. That may be too harsh for a calm game. | to do |
 | H2 | The Tarn has only 10 pictures and nothing to earn, so it is used up in one short sitting. | Put It Back | confirmed (the five minutes is bot time) | More to do there. This belongs under "Two additions". | done |
 | H8 | The golden fish needs at least 150 s in one stay. Changing page or pressing New day starts its wait again. | Put It Back | confirmed | Keep the time left in sessionStorage. Memory isn't enough, because each visit runs the script afresh. This makes the fish a little more common. | done |
 | H6 | The aim dots miss by about 25 to 50 px in the middle case, and by over 130 px in one throw in ten, because gaps bend the path. | Put It Back | confirmed, but the error usually helps the player | Ring the gap that will catch the star, or run the real step forward. | done |
-| F7 | Leapfrog (pond 20) is a spike for beginners: 8 to 11% against 39% and 26% next door. Able play wins 52 to 57%, much like other hard ponds. | Paper Fleet | confirmed, but most suggested fixes don't work | See trap 10. | to do |
+| F7 | Leapfrog (pond 20) is a spike for beginners: 8 to 11% against 39% and 26% next door. Able play wins 52 to 57%, much like other hard ponds. | Paper Fleet | confirmed, but most suggested fixes don't work | See trap 10. | done |
 | H4 | At 375x553 the pond can sit right by the gate. None at bigger sizes. | Put It Back | partly: only very close ponds look harmful | See trap 11. | done |
 | S4 | The Book runs under the notch when sideways. | shared | confirmed with simulated insets | Add the safe area to the side padding, both sides. | done |
 | S5 | Keyboard focus is lost after a page change. | shared | confirmed, but no effect on touch play | Focus `#play`, or the heading in the Book. | done |
@@ -37,8 +37,8 @@ Ranked by effect on the player divided by effort. Everything was measured in an 
 | S7 | Cards still move with reduced motion on. | shared | confirmed by reading | Paint a fixed time in `js/card.js`. Use a late one, because the gold effect fades in from nothing. | done |
 | S10 | Pebble and urchin counts are pale (2.7 to 1). | Paper Fleet | confirmed | Use the darker coral. | done |
 | S11 | With storage blocked, the paper boat leads back to the home page. | shared | confirmed | Also remember it in memory. | to do |
-| S12 | Fleet sounds could drop out after the sound restarts. | Paper Fleet | plausible, read only. | Compare with `Math.abs`. | to do |
-| F12 | Losing doesn't say who sank you. | Paper Fleet | confirmed by reading | Pass on who threw the shot. | to do |
+| S12 | Fleet sounds could drop out after the sound restarts. | Paper Fleet | plausible, read only. | Compare with `Math.abs`. | done |
+| F12 | Losing doesn't say who sank you. | Paper Fleet | confirmed by reading | Pass on who threw the shot. | done |
 
 ### Traps
 
@@ -68,14 +68,19 @@ Ranked by effect on the player divided by effort. Everything was measured in an 
 
 ## Checks
 
-See `tests/`.
+Playwright has to be installed globally. Nothing is added to the repo.
+
+- `node tests/pages.mjs [index lake hill stars book]`: opens each page at five sizes, plays its main action, and reloads to see that the book is kept.
+- `node tests/fleet.mjs`: plays Paper Fleet with keys at two laptop sizes until it wins, and checks that the win is kept.
+- `node tests/saves.mjs`: older saves, and nonsense in every save. Also that Paper Fleet stays closed on a phone.
+- `node tests/battles.mjs --n 60 --skill able --check 35,30`: simulated battles on all 24 ponds. `--ponds 18-22` for only some.
+- `node tests/frames.mjs [folder of another copy]`: time per frame on a slowed-down processor, side by side with the other copy.
 
 ## Needs the player
 
 Decisions for the owner:
 
 - Whether the Tarn should ask for more aim, or stay forgiving.
-- Whether Leapfrog should lose a frog.
 
 To try on a real iPhone:
 
