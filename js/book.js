@@ -124,7 +124,14 @@ function paint(v) {
   draw(c, v, v.t);
   if (!v.got) shade(c, 360, 220);
 }
-function draw(c, { item }, t) {
+function draw(c, { item, got }, t) {
+  // Stars are too pale for the page by day, so they bring their own bit of night.
+  if (got && item.kind === 'shape') {
+    c.fillStyle = '#223390';
+    c.beginPath();
+    c.roundRect(-178, -108, 356, 216, 32);
+    c.fill();
+  }
   c.rotate(-0.1);
   drawItem(c, item, t, { fish: item.kind === 'fish' && fitFish(item, 270, 185), beast: 170, shape: 270 }[item.kind]);
 }
@@ -143,6 +150,12 @@ const eye = new IntersectionObserver(es =>
   }),
 );
 const gone = signal();
+/* The browser keeps this script after the page has gone, so let go of the pictures. */
+gone.addEventListener('abort', () => {
+  eye.disconnect();
+  for (const v of views) v.pic.width = 0;
+  views.length = 0;
+});
 let last = 0,
   frame = 0;
 const loop = now => {
