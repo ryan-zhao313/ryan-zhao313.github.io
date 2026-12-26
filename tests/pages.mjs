@@ -63,6 +63,14 @@ const PLAY = {
     return page.evaluate(() => window.game.debug().gaps.every(g => g.full));
   },
 };
+/** A finished picture goes up into the sky you keep, and a press goes back down to the next stars. */
+async function sky(page, at) {
+  const now = () => page.evaluate(() => window.game.debug()), first = (await now()).shape;
+  await steps(page, 3); await page.waitForTimeout(500); await page.locator('#card .main').click(); await steps(page, 1); check(`stars ${at}: the picture goes up`, (await now()).sky.open && (await now()).sky.up !== undefined, (await now()).sky);
+  await steps(page, 3); const spot = await page.evaluate(() => { const { world } = window.game; return { x: world.W * world.scale / 2, y: (world.floor - 12) * world.scale }; }); await page.mouse.click(spot.x, spot.y); await steps(page, 3);
+  const then = await now(); check(`stars ${at}: and back down there are new stars`, !then.sky.open && then.sky.k === 0 && then.shape !== first && then.done === 0, then.sky);
+  await page.locator('[aria-label="Your sky"]').click(); await steps(page, 1.5); check(`stars ${at}: the button opens the sky again`, (await now()).sky.k === 1); await page.keyboard.press('Escape'); await steps(page, 1.5); check(`stars ${at}: Escape closes it`, (await now()).sky.k === 0);
+}
 async function look(size, name) {
   const at = size.join('x'), page = await visit(browser, size); await page.goto(`${url}${name}.html?day=7`);
   if (name === 'book') await page.waitForSelector('main li'); else if (name === 'index') await page.waitForSelector('#isles a'); else await ready(page);
@@ -70,6 +78,7 @@ async function look(size, name) {
   if (PLAY[name]) {
     await page.evaluate(() => window.game.freeze()); const won = await PLAY[name](page); check(`${name} ${at}: the main action works`, won, await page.evaluate(() => window.game.debug()));
     await steps(page, .5); const kept = await saved(page, 'pib-book'); check(`${name} ${at}: it is in the book`, kept && Object.keys(kept).length > 0, kept);
+    if (name === 'stars') await sky(page, at);
     await page.reload(); await ready(page); check(`${name} ${at}: the book survives a reload`, JSON.stringify(await saved(page, 'pib-book')) === JSON.stringify(kept));
   }
   check(`${name} ${at}: no errors`, !page.wrong.length, page.wrong); await page.context().close();
