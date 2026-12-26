@@ -8,6 +8,8 @@ Improve both games, Put It Back and Paper Fleet, on branch `swarm`, for the phon
 
 Everything below marked done is on `swarm`, checked and pushed. Nothing is on `main`: the owner decides when it goes live. A fresh tester then played it all. What that turned up is fixed too: small knocks of the mouse no longer take the aim, self-aim leaves bank shots to the player, and the Tarn's sky fits a small phone held sideways.
 
+The owner also asked for the ponds that could be won by sitting still (1, 3, 5, 13 and 15) to be slightly harder. There, a boat that stays put for 2 seconds is thrown at twice as often, and straighter (`KEEN` in `js/fleet-maps.js`). Simulated players who keep moving win exactly as often as before.
+
 Partly done: **H1**, as fast stars are pulled a little less, at the owner's request. Still open: **S11**, the paper boat with storage blocked (rare).
 
 ## Ranked findings
