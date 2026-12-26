@@ -8,8 +8,8 @@ import { LESSONS, drawLesson } from './fleet-help.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-let world, battle, level = 0, mode = 'pick', wait = 0, spare = 0, view = { x: 0, y: 0, s: 1 }, bits = [], wakes = [], shake = 0, shown = '';
-const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, at: 0 }; let drop = false, click = false, clock = 0, grass;
+let world, battle, level = 0, mode = 'pick', wait = 0, spare = 0, view = { x: 0, y: 0, s: 1 }, bits = [], wakes = [], shake = 0, shown = '', back = false;
+const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, from: null }; let drop = false, click = false, clock = 0, grass;
 const live = () => mode === 'play' || mode === 'ready';
 const letGo = () => { drop = click = mouse.down = false; held.clear(); };
 /* The number pad's Enter counts as Enter. */
@@ -17,6 +17,8 @@ const codeOf = e => e.code === 'NumpadEnter' ? 'Enter' : e.code;
 
 /* Seconds before a new boat is shown. */
 const REVEAL = .9;
+/* Seconds to find your place again after a pause. */
+const BACK = 1.2;
 /* Several sounds can overlap in a fight, so these go straight to the band rather than through the one-at-a-time effects. */
 const heard = {}, NOISES = {
   throw: (b, t, o, e) => { const v = e.mine ? .11 : .08; b.wood(e.fast ? 520 : e.mine ? 330 : 250, t, v, o); b.glide(e.fast ? 900 : 520, 210, t, .12, v * .6, o); },
@@ -60,7 +62,7 @@ const BOSS = {
 const FEELS = { hit: 40, blast: 45, sink: 24, throw: 8, drop: 12 };
 function noise(e) {
   if (FEELS[e.type] && (e.mine || e.type !== 'throw')) buzz(e.type, FEELS[e.type]); const make = BOSS[e.kind]?.[e.type] ?? NOISES[e.type]; if (!sound.ready || !make) return;
-  const t = sound.ctx.currentTime; if (t - (heard[e.type] ?? -1) < .045) return; heard[e.type] = t; make(sound.band, t + .005, sound.band.fx, e);
+  const t = sound.ctx.currentTime; if (Math.abs(t - (heard[e.type] ?? -1)) < .045) return; heard[e.type] = t; make(sound.band, t + .005, sound.band.fx, e);
 }
 
 const wins = () => store.get('localStorage', 'pib-ponds', {}), won = () => Object.keys(wins()).length;
@@ -76,6 +78,11 @@ function stars(n) {
 const row = (n, of, ch) => `<b aria-hidden="true">${ch.repeat(n)}<i>${ch.repeat(of - n)}</i></b>`;
 function button(text, go, main) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (main) b.className = 'main'; b.addEventListener('click', go); return ticks(b); }
 
+/* Who sank you. */
+const SANK = {
+  duck: 'A duck got you. Quack!', crab: 'A crab got you, without moving a leg.', croc: 'A crocodile got you. Snap!', swan: 'A swan got you, ever so gracefully.', otter: 'An otter got you, and is rather pleased about it.', diver: 'Something under the bubbles got you.', walrus: 'The old walrus got you. He chuckles into his whiskers.',
+  frog: 'A frog got you. Ribbit!', puffer: 'A pufferfish got you. Prickly!', hermit: 'A hermit crab got you, then hid again.', heron: 'A heron got you. That is what the pink line was for.', beaver: 'A beaver got you, then went back to work.', kraken: 'The kraken got you. All its arms are waving.',
+};
 /* The music picks up through each dozen. The last pond starts quietly, and turns once the boss is half beaten. */
 /* The second dozen has two tunes of its own: a brooding one, and a fast one for the later ponds. */
 const tuneFor = i => i >= DOZEN ? (i % DOZEN < 6 || i % DOZEN === DOZEN - 1 ? 'undertow' : 'riptide') : i % DOZEN < 4 || i % DOZEN === DOZEN - 1 ? 'fleet' : i % DOZEN < 8 ? 'chase' : 'sprint';
@@ -134,22 +141,27 @@ function showStage(n) {
   list.start = n * DOZEN + 1;
   MAPS.slice(n * DOZEN, (n + 1) * DOZEN).forEach((m, k) => {
     const i = n * DOZEN + k, li = document.createElement('li'), b = button('', () => begin(i)), c = document.createElement('canvas'); c.width = 440; c.height = 264; c.setAttribute('aria-hidden', 'true'); drawMini(c.getContext('2d'), m, 440, 264);
-    b.disabled = !isOpen(i, got); b.prepend(c, `${i + 1}. ${m.name}`); if (b.disabled) { b.prepend(padlock()); b.title = `Win pond ${i} to open`; } li.append(b); list.append(li);
+    b.disabled = !isOpen(i, got); b.prepend(c, `${i + 1}. ${m.name}`); if (b.disabled) { b.prepend(padlock()); b.title = `Win pond ${i} to open`; } if (got[i] !== undefined) b.append(prizes(got[i])); li.append(b); list.append(li);
   });
   box.replaceChildren(h, menu, list); box.hidden = false; box.scrollTop = 0;
+}
+/** The mark of a pond that has been won, and its gold stars. None is still a win. */
+function prizes(n) {
+  const box = document.createElement('span'); box.className = 'got'; box.innerHTML = '<svg viewBox="0 0 24 24" role="img" aria-label="Won"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.500l3.500 3.500L17 8.500"/></svg>';
+  if (n > 0) { const s = stars(n); if (n > 5) s.textContent = `★ ${n}`; box.append(s); } return box;
 }
 /** Gives the whole page one stage's land. */
 function dress(reef) { world.tint(reef ? { ...grass, ...REEF } : grass); }
 /** `again` is for another go at the same pond, which needs no introduction. */
 function begin(i, again) {
   sound.change(tuneFor(i)); dress(MAPS[i].reef); level = i; battle = new Battle(MAPS[i]); battle.me.boat = mine();
-  spare = 0; wakes = []; bits = []; letGo(); $('ponds').hidden = $('card').hidden = true; frame(); wayBack(false);
+  spare = 0; wakes = []; bits = []; letGo(); mouse.on = false; mouse.from = null; $('ponds').hidden = $('card').hidden = true; frame(); wayBack(false);
   const { meet } = MAPS[i]; if (!meet || again) { ready(); return; }
   mode = 'meet'; tally(); world.hint(''); const pic = picture(meet, world.pal); pic.className = 'meet';
   card(meet.title, meet.text, 'Click to continue', ready, [['All ponds', ponds]], pic);
 }
 function ready() {
-  const boss = battle.foes.find(f => BOSS[f.kind]); mode = 'ready'; tally(); wait = 1.8; letGo(); $('card').hidden = true; world.hint(MAPS[level].tip); noise({ type: 'ready' }); if (boss) setTimeout(() => battle?.foes.includes(boss) && live() && noise({ type: 'arrive', kind: boss.kind }), 600); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
+  const boss = battle.foes.find(f => BOSS[f.kind]); mode = 'ready'; tally(); wait = 1.8; back = false; letGo(); $('card').hidden = true; world.hint(MAPS[level].tip); noise({ type: 'ready' }); if (boss) setTimeout(() => battle?.foes.includes(boss) && live() && noise({ type: 'arrive', kind: boss.kind }), 600); document.activeElement?.blur(); $('play').focus({ preventScroll: true });
 }
 /** A lesson, or what a pond brings in, as a picture. */
 function picture(lesson, pal) {
@@ -163,8 +175,8 @@ function card(title, text, main, go, also, pic) {
   $('card').classList.remove('tabbed'); $('card').replaceChildren(h, ...(pic ? [pic] : []), p, first, box); $('card').hidden = false; first.focus({ preventScroll: true });
 }
 function pause() {
-  if (!live()) return; const was = mode, { name, tip } = MAPS[level]; mode = 'paused'; letGo();
-  card('Paused', `${name}. ${tip}`, 'Keep going', () => { mode = was; $('card').hidden = true; $('play').focus({ preventScroll: true }); }, [['Start again', () => begin(level, true)], ['All ponds', ponds]]);
+  if (!live()) return; const left = mode === 'ready' ? wait : 0, { name, tip } = MAPS[level]; mode = 'paused'; letGo();
+  card('Paused', `${name}. ${tip}`, 'Keep going', () => { mode = 'ready'; back = true; wait = Math.max(left, BACK); letGo(); $('card').hidden = true; $('play').focus({ preventScroll: true }); }, [['Start again', () => begin(level, true)], ['All ponds', ponds]]);
   const esc = document.createElement('kbd'); esc.textContent = 'Esc'; esc.setAttribute('aria-hidden', 'true'); $('card').querySelector('.main').append(esc);
 }
 /** A new boat, shown as a shadow until its padlock opens. Then it shines, with a shower of drops. */
@@ -178,7 +190,7 @@ function prize(boat) {
 }
 function finish() {
   mode = 'done'; const again = () => begin(level, true), n = battle.banks;
-  if (battle.over === 'lost') { noise({ type: 'lost' }); card('Soaked', battle.own ? `Sunk by your own ${battle.own}!` : `${battle.foes.length} still afloat.`, 'Try again', again, [['All ponds', ponds]]); return; }
+  if (battle.over === 'lost') { noise({ type: 'lost' }); card('Soaked', battle.own ? `Sunk by your own ${battle.own}!` : `${SANK[battle.by]} ${battle.foes.length} still afloat.`, 'Try again', again, [['All ponds', ponds]]); return; }
   const got = wins(), before = won(); if (n > (got[level] ?? -1)) store.set('localStorage', 'pib-ponds', { ...got, [level]: n });
   const boat = BOATS.find(b => b.wins > before && earned(b)), deep = level === DOZEN - 1 && got[level] === undefined;
   noise({ type: boat ? 'unlock' : 'won' });
@@ -203,10 +215,7 @@ function frame() {
 const inPond = (x, y) => ({ x: (x / world.scale - view.x) / view.s, y: (y / world.scale - view.y) / view.s });
 
 function aim() {
-  const me = battle.me, far = o => Math.hypot(o.x - me.x, o.y - me.y); let at = mouse.on && inPond(mouse.x, mouse.y);
-  // With no pointer it aims by itself: at the nearest one in plain view, or else the nearest.
-  if (!at) { const near = [...battle.foes].sort((a, b) => far(a) - far(b)); at = near.find(o => battle.clear(me, o)) ?? near[0]; }
-  return at ? Math.atan2(at.y - me.y, at.x - me.x) : me.aim;
+  if (!mouse.on) return battle.selfAim(); const { me } = battle, at = inPond(mouse.x, mouse.y); return Math.atan2(at.y - me.y, at.x - me.x);
 }
 /* What flies up when something happens: rings, and drops thrown `v` fast. */
 const ring = (e, size, col = world.pal.foam) => bits.push({ x: e.x, y: e.y, ring: size, col, t: 0, long: .45 });
@@ -240,6 +249,11 @@ function drawAim(c, b) {
   for (let i = 1; i < 9 && !b.skim(p, .055); i++) { c.globalAlpha = .75 - i * .07; c.beginPath(); c.arc(p.x, p.y, 2.3, 0, TAU); c.fill(); }
   c.globalAlpha = 1;
 }
+/** Counts you back in: a ring that runs out round your boat, and three numbers. */
+function drawCount(c, b) {
+  const { x, y } = b.me, k = Math.min(1, wait / BACK), n = `${Math.ceil(k * 3)}`, Y = y < 90 ? y + 62 : y - 46; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, 37, -TAU / 4, -TAU / 4 + TAU * k); c.stroke();
+  c.font = '44px Bagel, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#0d3742'; c.strokeText(n, x, Y); c.fillStyle = '#fff'; c.fillText(n, x, Y);
+}
 function drawWake(c, k, pal) { const f = k.t / .9; c.globalAlpha = (1 - f) * .3; c.fillStyle = pal.foam; c.beginPath(); c.ellipse(k.x, k.y, k.r * (.45 + f * .5), k.r * (.28 + f * .3), 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
 function drawBit(c, p) {
   const k = p.t / p.long; c.globalAlpha = 1 - k;
@@ -269,15 +283,19 @@ const scene = {
       if (!live() || (!KEYS[code] && !act && !lay) || (act && e.target.closest?.('a,button'))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (KEYS[code]) held.add(code); if (lay && !e.repeat) drop = true;
-      // With no mouse in use, the shot aims itself.
-      if (act && !e.repeat) { held.add(code); if (performance.now() - mouse.at > 2000) mouse.on = false; }
+      // `click` remembers a tap too quick for a frame to see.
+      if (act && !e.repeat) { held.add(code); click = true; }
     }, { capture: true });
     on(window, 'keyup', e => held.delete(codeOf(e)));
     on(window, 'blur', pause); on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
-    on(window, 'pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouse.at = performance.now(); });
+    // Each battle starts by aiming for you. The mouse takes over once it's truly moved, not just nudged, and then keeps the aim however still it is.
+    on(window, 'pointermove', e => {
+      mouse.x = e.clientX; mouse.y = e.clientY; if (mouse.on || !live()) return;
+      mouse.from ??= { x: mouse.x, y: mouse.y }; mouse.on = Math.hypot(mouse.x - mouse.from.x, mouse.y - mouse.from.y) > 12;
+    });
     on(window, 'pointerdown', e => {
       if (!live() || e.target.closest?.('a,button,#card,#ponds,#pick')) return;
-      mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouse.at = performance.now(); if (e.button === 2) drop = true; else if (!e.button) mouse.down = click = true;
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (e.button === 2) drop = true; else if (!e.button) mouse.down = click = true;
     }, { capture: true });
     for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { mouse.down = false; });
     // Starts at the next pond to beat.
@@ -310,7 +328,7 @@ const scene = {
     drawDepths(c, b, pal, calm ? 0 : t); drawWater(c, b, pal, t); for (const k of wakes) drawWake(c, k, pal);
     drawLand(c, b, pal, calm ? 0 : t, MAPS[level].reef); for (const u of b.urchins) drawUrchin(c, u, t); for (const f of b.foes) if (f.mark > 0) drawMark(c, b, f); if (live()) drawAim(c, b);
     for (const o of [b.me, ...b.foes].sort((p, q) => p.y - q.y)) if (o.hp > 0) drawBoat(c, o, t, pal, dt);
-    drawReeds(c, b, t); for (const p of b.pebbles) drawPebble(c, p, pal, t); for (const p of bits) drawBit(c, p);
+    drawReeds(c, b, t); for (const p of b.pebbles) drawPebble(c, p, pal, t); for (const p of bits) drawBit(c, p); if (back && mode === 'ready') drawCount(c, b);
     c.restore();
   },
 };
