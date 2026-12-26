@@ -16,6 +16,8 @@ async function careful(size) {
     if (!Object.keys(before).length) Object.assign(before, now);
     const lost = Object.keys(before).filter(k => now[k] !== before[k]); check(`${name} ${at}: changes no save by being opened`, !lost.length, lost.map(k => `${k}: ${before[k]} is now ${now[k]}`));
     if (name === 'fleet') {
+      // It is made for keys and a mouse, so a phone is sent back to the home page.
+      if (size[0] < 760) { check(`${name} ${at}: stays closed on a phone`, !page.url().includes('fleet')); continue; }
       check(`${name} ${at}: opens`, page.url().includes('fleet')); const open = await page.locator('#ponds li button:enabled').count(); check(`${name} ${at}: won ponds and the next one are open`, open === 2, `${open} open in stage 2`);
       await page.locator('#ponds .menu > button').last().click(); check(`${name} ${at}: the picked boat is still picked`, (await page.locator('#boats [aria-pressed=true]').textContent()).includes(boat.name)); await page.keyboard.press('Escape');
     }
