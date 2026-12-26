@@ -20,6 +20,7 @@ import { contact, dim, drawTuft } from './scenery.js';
 import { openCard, showNew } from './card.js';
 import { startCount, unlocked, progress, earn } from './unlocks.js';
 import { iphone } from './haptics.js';
+import { store } from './math.js';
 
 const dog = { x: 0, y: 0, v: 0, t: 0, step: 0, side: 1, face: 1 },
   pen = { x: 0, y: 0, r: 134, gate: 0, half: 0.5 };
@@ -315,6 +316,8 @@ function tricks(w, dog = breed) {
 
 const TURNS =
   '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a7 7 0 0 1 12.500-3.500M19 13a7 7 0 0 1-12.500 3.500M18 3.500v4.200h-4.200M6 20.500v-4.200h4.200"/></svg>';
+/* The browser keeps this script after the page has gone, so let go of the faces. */
+signal().addEventListener('abort', () => document.querySelectorAll('#controls canvas').forEach(k => (k.width = 0)));
 const buildDogPicker = w =>
   buildPicker(document.getElementById('controls'), signal(), {
     id: 'dogs',
@@ -651,6 +654,32 @@ function moveAnimal(w, o, dt, group) {
   if (!o.asleep && Math.random() < dt * 0.018) sound.fx('voice', o.sp.build ?? o.sp.id);
 }
 
+/** Today's herd. If the book already has all of them, somebody new takes the last place. Who that is gets kept for the day, or meeting them would change the herd on the next visit. */
+function gather(w) {
+  const all = rng(w.day.seed * 71).shuffle(HERD),
+    out = all.slice(0, total),
+    met = book.all();
+  let kept = store.get('sessionStorage', 'pib-herd', {});
+  if (kept.day !== w.day.seed) {
+    kept = { day: w.day.seed, extra: out.every(sp => met[sp.id]) ? all.find(sp => !met[sp.id])?.id : null };
+    store.set('sessionStorage', 'pib-herd', kept);
+  }
+  const extra = all.find(sp => sp.id === kept.extra);
+  if (extra && !out.includes(extra)) out[total - 1] = extra;
+  return out;
+}
+/** How far the middle of the gate is from the water, near enough. */
+const gateToPond = p => {
+  const x = pen.x + Math.cos(pen.gate) * pen.r,
+    y = pen.y + Math.sin(pen.gate) * pen.r;
+  if (Math.hypot((x - p.x) * p.k, (y - p.y) / p.k) < p.r) return 0;
+  return Math.min(
+    ...Array.from({ length: 32 }, (_, i) => {
+      const a = (i / 32) * TAU;
+      return Math.hypot(p.x + (Math.cos(a) * p.r) / p.k - x, p.y + Math.sin(a) * p.r * p.k - y);
+    }),
+  );
+};
 const scene = {
   sorts: true,
   trees: 18,
@@ -672,6 +701,11 @@ const scene = {
       r: w.tall ? r.range(60, w.small ? 90 : 105) : r.range(70, 125),
       k: r.range(0.7, 1.4),
     };
+    /* On a short phone it can come right up to the gate, so it backs off and shrinks until there is room to walk in. */
+    while (w.pond && gateToPond(w.pond) < 66) {
+      w.pond.r *= 0.96;
+      w.pond.y += Math.sign(w.pond.y - pen.y) * 2;
+    }
   },
   land(x, y, w, n) {
     const p = w.pond,
@@ -690,10 +724,7 @@ const scene = {
     hold = charge = 0;
     news = [];
     const put = [{ x: w.W / 2, y: w.H / 2 }];
-    herd = rng(w.day.seed * 71)
-      .shuffle(HERD)
-      .slice(0, total)
-      .map(sp => {
+    herd = gather(w).map(sp => {
         let p;
         for (let i = 0; i < 300; i++) {
           p = { x: w.r.range(0.1, 0.9) * w.W, y: w.r.range(0.15, w.tall ? 0.95 : 0.85) * w.floor };
