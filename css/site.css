@@ -207,5 +207,10 @@ h1:focus { outline: none; }
 }
 @media (max-width: 350px) { #dogs, #anglers { position: absolute; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 54px); height: 44px; } #dogs div, #anglers div { top: calc(max(10px, env(safe-area-inset-top)) + 108px); } }
 @media (max-height: 520px) { #hint { font-size: .95rem; padding: 6px 13px; } #card { top: 50%; max-height: calc(100dvh - 20px); padding-bottom: 14px; } #card canvas { width: 55%; margin: auto; } body:not(.fleet) #card { top: calc(50% - 32px); width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 78px); } body:not(.fleet) #card canvas { width: 40%; } body:not(.fleet) #card:has(.also) button { width: 205px; padding: 0 8px; font-size: 1rem; } body:not(.fleet) #card .also { display: inline-flex; margin: 0 0 0 10px; } }
+/* A card with no picture, kept low so the game's own picture shows above it. */
+body #card.low-card { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(480px, calc(100vw - 32px)); padding: 14px 20px 18px; display: grid; grid-template-columns: 1fr auto; column-gap: 20px; align-items: center; text-align: left; }
+#card.low-card h2 { font-size: 1.7rem; } #card.low-card .facts { margin: 4px 0 2px; } #card.low-card h2, #card.low-card p { grid-column: 1; } #card.low-card .main { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+@media (max-width: 760px) { body #card.low-card { bottom: max(68px, calc(58px + env(safe-area-inset-bottom))); display: block; text-align: center; padding: 12px 18px 16px; } #card.low-card .main { margin-top: 10px; min-height: 46px; } }
+@media (max-height: 520px) and (min-width: 761px) { body #card.low-card { bottom: max(10px, env(safe-area-inset-bottom)); padding: 9px 18px 12px; } #card.low-card h2 { font-size: 1.5rem; } #card.low-card .facts { margin: 1px 0 0; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } #card.soft { animation: curtain .7s ease-out !important; }
   [data-curtain]::after { transition-duration: .55s !important; animation-duration: .3s !important; } }
