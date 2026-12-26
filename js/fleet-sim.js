@@ -35,7 +35,7 @@ export const KINDS = {
 };
 /* Seconds a leap takes, and seconds spent swelling before a ring of spines. */
 const LEAP = .85, SWELL = .85;
-/* On a `keen` pond, a boat that has stayed put for this many seconds is an easy target: everyone throws twice as often, and straighter. Setting off again ends it. */
+/* On a `keen` pond, a boat that has stayed put for this many seconds is an easy target: everyone throws sooner and straighter, up to twice as often where `keen` is 1. Setting off again ends it. */
 const REST = 2;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -56,7 +56,7 @@ const seasoned = (k, h) => ({
 
 export class Battle {
   constructor(map, rand = Math.random) {
-    this.rand = rand; this.keen = !!map.keen; this.crowd = 2 + Math.round(map.heat * 2); const g = map.rows.map(r => [...r]);
+    this.rand = rand; this.keen = map.keen ?? 0; this.crowd = 2 + Math.round(map.heat * 2); const g = map.rows.map(r => [...r]);
     this.rows = g.length; this.cols = g[0].length; this.W = this.cols * CELL; this.H = this.rows * CELL; this.cells = g.flat();
     this.foes = []; this.pebbles = []; this.urchins = []; this.crates = new Map(); this.whirls = []; this.events = []; this.t = 0; this.ids = 0; this.over = null; this.banks = 0;
     this.cells.forEach((ch, i) => {
@@ -336,7 +336,7 @@ export class Battle {
     } else if (f.cool <= 0 && this.t > 1.2 && this.me.hp > 0 && !this.out(f) && dist(f, this.known) < 330) { f.swell = SWELL; this.tell('swell', f.x, f.y, { kind: f.kind }); }
   }
   command(f, dt) {
-    const k = f.k, easy = this.keen && this.me.idle > REST, pace = easy ? 2 : roused(f) ? 1.5 : 1; f.cool -= dt * pace; f.safe -= dt; f.look -= dt; f.plan -= dt; f.up -= dt; f.open -= dt;
+    const k = f.k, easy = this.me.idle > REST ? this.keen : 0, pace = (roused(f) ? 1.5 : 1) * (1 + easy); f.cool -= dt * pace; f.safe -= dt; f.look -= dt; f.plan -= dt; f.up -= dt; f.open -= dt;
     if (f.leap) { this.glide(f, dt); return; }
     if (f.mark > 0) {
       if ((f.mark -= dt) > 0) return;
@@ -355,7 +355,7 @@ export class Battle {
       if (k.dives && f.up <= 0) { f.up = 1.5; f.cool = .38; this.tell('surface', f.x, f.y); }
       else if (k.marks) { f.aim = f.want; f.lane = this.lane(f, f.aim, k.shot); f.mark = f.second ? k.marks * .6 : k.marks; this.tell('mark', f.x, f.y); }
       else {
-        const angles = Array.from({ length: fan }, (_, i) => f.aim + (i - (fan - 1) / 2) * .24 + (this.rand() - .5) * 2 * k.off * (easy ? .3 : 1)); f.ready = false;
+        const angles = Array.from({ length: fan }, (_, i) => f.aim + (i - (fan - 1) / 2) * .24 + (this.rand() - .5) * 2 * k.off * (1 - easy * .7)); f.ready = false;
         if (fan > 1 && !k.sure && angles.some(a => this.returns(f, a, k.shot))) return;
         if (angles.some(a => this.strays(f, this.lane(f, a, k.shot), this.foes))) return;
         for (const a of angles) this.throwPebble(f, a, k.shot);

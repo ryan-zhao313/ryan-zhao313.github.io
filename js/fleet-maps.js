@@ -336,7 +336,7 @@ const MEET = {
 };
 /* Ponds in a stage. */
 export const DOZEN = 12;
-/* Ponds that could be won by sitting still and shooting. The animals here punish that, and are no harder on a boat that keeps moving. */
-const KEEN = [1, 3, 5, 13, 15];
+/* Ponds that could be won by sitting still and shooting. The animals here punish that, and are no harder on a boat that keeps moving. The number is how much, up to 1. */
+const KEEN = { 1: 1, 3: 1, 5: .2, 13: 1, 15: 1 };
 /* How hard a pond is, where 0 is every animal at its gentlest. Each one is a step up from the last. The second dozen starts a little lower, as its animals are new, and has reef for islands. */
-MAPS.forEach((m, i) => { m.reef = i >= DOZEN; m.keen = KEEN.includes(i + 1); if (MEET[i + 1]) { const [title, text, rows] = MEET[i + 1]; m.meet = { title, text, rows: rows.split(' '), reef: m.reef }; } m.heat = i < DOZEN ? .3 + i * .07 : .9 + (i - DOZEN) * .04; });
+MAPS.forEach((m, i) => { m.reef = i >= DOZEN; m.keen = KEEN[i + 1]; if (MEET[i + 1]) { const [title, text, rows] = MEET[i + 1]; m.meet = { title, text, rows: rows.split(' '), reef: m.reef }; } m.heat = i < DOZEN ? .3 + i * .07 : .9 + (i - DOZEN) * .04; });
