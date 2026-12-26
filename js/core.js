@@ -151,6 +151,12 @@ async function travel(sky, url, how) {
     // The next trip waits for this, or a slow page could set itself up inside the one after it.
     starting = import(src.href);
     await starting;
+    // Keys and screen readers start from the new page, not from nowhere.
+    if (mine === trip && document.activeElement === document.body) {
+      const top = document.querySelector('#play:not([aria-hidden])') ?? document.querySelector('h1');
+      if (top && top.id !== 'play') top.tabIndex = -1;
+      top?.focus({ preventScroll: true });
+    }
   } catch {
     if (mine === trip) {
       if (how === 'pushState') location.href = url;

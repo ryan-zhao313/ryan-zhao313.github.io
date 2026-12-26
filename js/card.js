@@ -1,6 +1,7 @@
 import { ticks } from './haptics.js';
 import { TIERS, drawItem, drawFish, fitFish, starDot } from './creatures.js';
 import { TAU, clamp } from './math.js';
+import { calm } from './core.js';
 
 let raf = 0;
 const el = () => document.getElementById('card');
@@ -124,8 +125,8 @@ export function openCard({ title, facts, note, action, done, also, paint, soft =
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, 640, 300);
     c.translate(320, 150);
-    paint(c, t);
-    raf = requestAnimationFrame(loop);
+    paint(c, calm ? 2 : t);
+    if (!calm) raf = requestAnimationFrame(loop);
   };
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(loop);
