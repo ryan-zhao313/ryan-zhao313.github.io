@@ -3,7 +3,6 @@ import { contact, dim } from './scenery.js';
 import { SHIP_KINDS, PAPER, drawShip } from './ships.js';
 import { drawWhale, drawWhaleShark } from './whales.js';
 import { store } from './math.js';
-import { coarse } from './haptics.js';
 import { FISH, HERD, drawFish, upright, drawBeast, drawDog, dogToday, pace, starDot, LANDED, lift } from './creatures.js';
 
 const COL = ['#ff6b57', '#ffc93c', '#35b56a', '#2f86ee', '#ff7fae', '#35b56a', '#ff9a2e', '#8f6bea', '#ff6b57'];
@@ -120,9 +119,6 @@ const scene = {
       a.addEventListener('focus', on);
       a.addEventListener('blur', off);
     });
-    if (coarse) document.getElementById('note').textContent = 'That paper boat is itching for a fight. Tap it!';
-    // A phone held upright has no room for all that, so it gets a short nudge until the first visit.
-    if (!store.get('localStorage', 'pib-fleet-met', false)) document.getElementById('weather').textContent = 'Try the paper boat!';
     paper = document.getElementById('paper');
     paper.addEventListener('click', () => {
       store.set('sessionStorage', 'pib-aboard', true);
@@ -339,6 +335,8 @@ function rim(w, k, h) {
     return sum / 11;
   });
 }
+/* Phones and narrow windows can't play the paper boat's game, so there it's only scenery. The style sheet hides its link to match. */
+const scenery = matchMedia('(pointer: coarse), (max-width: 760px)');
 /* Open water, away from the islands, their buttons and the title. It runs on past both sides of the screen. */
 const open = (w, x, y) =>
   y > 100 &&
@@ -374,6 +372,7 @@ function chart(w) {
 const seen = (w, p) => p.x > 60 && p.x < w.W - 60;
 /* The paper boat stays out of the islands' pools, and keeps its flag clear of the top bar and the islands' buttons. */
 const roomy = (w, p) => {
+  if (scenery.matches) return seen(w, p);
   const u = 1 / w.scale;
   return (
     seen(w, p) &&
@@ -536,14 +535,14 @@ function glide(w, o, dt) {
 /* Where it's a way in, the paper boat hops now and then to be noticed, and waits when pointed at. */
 const HOP = 0.55,
   EVERY = 12;
-const hop = o => (o.stays && !calm && o.beat < HOP ? Math.sin((o.beat / HOP) * Math.PI) * 26 : 0);
+const hop = o => (o.stays && !scenery.matches && !calm && o.beat < HOP ? Math.sin((o.beat / HOP) * Math.PI) * 26 : 0);
 /** Sails slowly round the page, giving way to any ship ahead. The paper boat is a way in, so it never sails out of sight. */
 function sail(w, o, dt) {
   const c = w.ctx,
     L = w.small ? 62 : 78;
   o.t += dt;
   o.wait = (o.wait ?? 0) - dt;
-  if (o.stays) {
+  if (o.stays && !scenery.matches) {
     const was = o.beat ?? EVERY - 3;
     o.beat = was + dt;
     if (was < HOP && o.beat >= HOP) for (const r of [16, 30]) w.splash(o.x, o.y + 14, r);
@@ -577,7 +576,7 @@ function sail(w, o, dt) {
   c.fill();
   c.save();
   c.translate(o.x, o.y + Math.sin(o.t * 1.7) * 1.5 - hop(o));
-  drawShip(c, o.kind, o.t, L, o.face, o.stays ? (calm ? 0 : Math.sin(o.t * 3.2)) : undefined);
+  drawShip(c, o.kind, o.t, L, o.face, o.stays && !scenery.matches ? (calm ? 0 : Math.sin(o.t * 3.2)) : undefined);
   c.restore();
 }
 const at = P => letters.find(l => Math.hypot(l.hx - P.x, l.hy - P.y) < l.r * 1.2) ?? null;

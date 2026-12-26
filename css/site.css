@@ -157,8 +157,9 @@ body:not(.fleet) #card:has(.also) button { width: min(100%, 17rem); padding: 0 1
 .fleet #card .also button { background: var(--hover); border: 0; box-shadow: 0 4px 0 var(--edge); } .fleet #card .also button:hover { background: var(--edge); } .fleet #card .also button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
 .fleet #card kbd { font: 700 .8rem/1 Rethink, sans-serif; color: #0d3742; background: #fff; border-radius: 6px; padding: 4px 7px; margin-left: 10px; vertical-align: middle; }
 body.fleet .low { justify-content: center; }
+/* The paper boat is only a way in where there are keys to steer with, and room to play. */
 .home #weather { display: none; }
-@media (max-width: 760px) { #note { display: none; } .home #weather { display: block; } }
+@media (pointer: coarse), (max-width: 760px) { #paper, #note { display: none; } .home #weather { display: block; } }
 @media (max-width: 760px) { #tally { gap: 9px; padding: 0 11px; min-height: 44px; font-size: .85rem; } }
 
 /* --- the book --- */
