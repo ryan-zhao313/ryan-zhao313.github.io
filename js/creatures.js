@@ -3,6 +3,7 @@ import { FISH, TIERS, drawFish, fitFish, heading, upright } from './fish.js';
 import { TAU, clamp } from './math.js';
 import { SITTERS } from './anglers.js';
 import { SHAPED } from './herdmates.js';
+import { MORE_SHAPES } from './shapes.js';
 export { ANGLERS } from './anglers.js';
 export { DOGS, TRICKS, drawDog, drawTrick, dogToday, dogChosen, chooseDog, dogFace } from './dogs.js';
 
@@ -927,6 +928,7 @@ export const SHAPES = [
       [5, 3],
     ],
   ),
+  ...MORE_SHAPES,
 ];
 export const starDot = (c, x, y, R, spin = 0, col = '#fff6cf') => {
   c.save();

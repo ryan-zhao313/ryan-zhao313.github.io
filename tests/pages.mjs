@@ -63,21 +63,18 @@ const PLAY = {
     return page.evaluate(() => window.game.debug().gaps.every(g => g.full));
   },
 };
-const BOOK = { lake: 'pib-book', hill: 'pib-book', stars: 'pib-book' };
-
-for (const size of SIZES) {
-  const at = size.join('x');
-  for (const name of ['index', 'lake', 'hill', 'stars', 'book']) {
-    if (!wanted(name)) continue;
-    const page = await visit(browser, size); await page.goto(`${url}${name}.html?day=7`);
-    if (name === 'book') await page.waitForSelector('main li'); else if (name === 'index') await page.waitForSelector('#isles a'); else await ready(page);
-    await page.waitForTimeout(700); await fits(page, `${name} ${at}`);
-    if (PLAY[name]) {
-      await page.evaluate(() => window.game.freeze()); const won = await PLAY[name](page); check(`${name} ${at}: the main action works`, won, await page.evaluate(() => window.game.debug()));
-      await steps(page, .5); const kept = await saved(page, BOOK[name]); check(`${name} ${at}: it is in the book`, kept && Object.keys(kept).length > 0, kept);
-      await page.reload(); await ready(page); check(`${name} ${at}: the book survives a reload`, JSON.stringify(await saved(page, BOOK[name])) === JSON.stringify(kept));
-    }
-    check(`${name} ${at}: no errors`, !page.wrong.length, page.wrong); await page.context().close();
+async function look(size, name) {
+  const at = size.join('x'), page = await visit(browser, size); await page.goto(`${url}${name}.html?day=7`);
+  if (name === 'book') await page.waitForSelector('main li'); else if (name === 'index') await page.waitForSelector('#isles a'); else await ready(page);
+  await page.waitForTimeout(700); await fits(page, `${name} ${at}`);
+  if (PLAY[name]) {
+    await page.evaluate(() => window.game.freeze()); const won = await PLAY[name](page); check(`${name} ${at}: the main action works`, won, await page.evaluate(() => window.game.debug()));
+    await steps(page, .5); const kept = await saved(page, 'pib-book'); check(`${name} ${at}: it is in the book`, kept && Object.keys(kept).length > 0, kept);
+    await page.reload(); await ready(page); check(`${name} ${at}: the book survives a reload`, JSON.stringify(await saved(page, 'pib-book')) === JSON.stringify(kept));
   }
+  check(`${name} ${at}: no errors`, !page.wrong.length, page.wrong); await page.context().close();
 }
+/* Three at a time: more would only wait for each other. */
+const jobs = SIZES.flatMap(size => ['index', 'lake', 'hill', 'stars', 'book'].filter(wanted).map(name => [size, name]));
+await Promise.all(Array.from({ length: 3 }, async () => { for (let job; (job = jobs.shift());) await look(...job).catch(e => check(`${job[1]} ${job[0].join('x')}: gets to the end`, false, e.message)); }));
 await browser.close(); close(); done();
