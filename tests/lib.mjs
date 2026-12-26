@@ -27,7 +27,7 @@ export async function visit(browser, size, saves = {}, more = {}) {
   const phone = isPhone(size);
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, screen: { width: size[0], height: size[1] }, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1, ...more });
   await context.addInitScript(all => { if (sessionStorage.getItem('checked')) return; sessionStorage.setItem('checked', 1); for (const [k, v] of Object.entries(all)) (k === 'pib-aboard' || k === 'pib-day' ? sessionStorage : localStorage).setItem(k, typeof v === 'string' && k === 'pib-cursor' ? v : JSON.stringify(v)); }, saves);
-  const page = await context.newPage(); page.wrong = [];
+  const page = await context.newPage(); page.wrong = []; page.setDefaultTimeout(12000);
   page.on('pageerror', e => page.wrong.push(e.message)); page.on('console', m => m.type() === 'error' && page.wrong.push(m.text()));
   page.on('requestfailed', r => { if (r.url().startsWith('http://127') && r.failure()?.errorText !== 'net::ERR_ABORTED') page.wrong.push(`${r.url()} ${r.failure()?.errorText}`); });
   return page;

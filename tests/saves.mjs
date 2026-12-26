@@ -9,7 +9,7 @@ export const OLD = {
 };
 const { url, close } = await serve(), browser = await chromium.launch(), all = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
 const boat = { id: 'pirate', name: 'Fishbone' };
-for (const size of [[1280, 800], [390, 664]]) {
+async function careful(size) {
   const at = size.join('x'), page = await visit(browser, size, { ...OLD, 'pib-boat': boat.id, 'pib-aboard': true }), before = {};
   for (const name of ['index', 'lake', 'hill', 'stars', 'book', 'fleet', 'lake', 'fleet']) {
     await page.goto(`${url}${name}.html?day=7`); await page.waitForTimeout(900); const now = await all(page);
@@ -24,9 +24,11 @@ for (const size of [[1280, 800], [390, 664]]) {
   check(`old saves ${at}: no errors`, !page.wrong.length, page.wrong); await page.context().close();
 }
 /* Nonsense in every key must never stop a page from opening. */
-for (const [what, value] of [['broken text', '{'], ['null', 'null'], ['a number', '7'], ['a list', '[]']]) {
+async function nonsense([what, value]) {
   const page = await visit(browser, [390, 664]); await page.goto(`${url}404.html`); page.wrong.length = 0;
   for (const name of ['index', 'lake', 'hill', 'stars', 'book', 'fleet']) { await page.evaluate(v => { for (const k of ['book', 'done', 'dog', 'angler', 'boat', 'ponds', 'sound', 'cursor', 'fleet-met', 'lake-boat', 'sky']) localStorage.setItem(`pib-${k}`, v); sessionStorage.setItem('pib-aboard', 'true'); }, value); await page.goto(`${url}${name}.html?day=7`); await page.waitForTimeout(700); }
   check(`${what} in every save: every page still opens`, !page.wrong.length, page.wrong); await page.context().close();
 }
+const jobs = [...[[1280, 800], [390, 664]].map(size => () => careful(size)), ...[['broken text', '{'], ['null', 'null'], ['a number', '7'], ['a list', '[]']].map(kind => () => nonsense(kind))];
+await Promise.all(Array.from({ length: 3 }, async () => { for (let job; (job = jobs.shift());) await job().catch(e => check('a check gets to the end', false, e.message)); }));
 await browser.close(); close(); done();
