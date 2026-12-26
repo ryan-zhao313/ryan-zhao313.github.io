@@ -1,17 +1,17 @@
 /* How long one frame takes on a slowed-down processor. With another copy of the site to compare with, it measures both in turn.
-     node tests/frames.mjs [folder of the other copy] [slow-down, 6 if left out] */
+     node tests/frames.mjs [folder of the other copy] [slow-down, 6 if left out] [pages, such as lake,fleet] */
 import { ROOT, chromium, serve, visit } from './lib.mjs';
 
-const [other, rate = 6] = process.argv.slice(2), sites = [['this', await serve(ROOT)]]; if (other) sites.unshift(['other', await serve(`${other}/`)]);
+const [other, rate = 6, only] = process.argv.slice(2), sites = [['this', await serve(ROOT)]]; if (other) sites.unshift(['other', await serve(`${other}/`)]);
 const PAGES = [['index', [390, 664]], ['lake', [390, 664]], ['hill', [390, 664]], ['stars', [390, 664]], ['stars', [1280, 800]], ['fleet', [1280, 800]]], ROUNDS = 3;
 const mid = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const browser = await chromium.launch(), rows = [];
-for (const [name, size] of PAGES) {
+for (const [name, size] of PAGES.filter(([n]) => !only || only.split(',').includes(n))) {
   const got = Object.fromEntries(sites.map(([n]) => [n, []]));
   for (let round = 0; round < ROUNDS; round++) for (const [which, site] of sites) {
     const page = await visit(browser, size, { 'pib-aboard': true, 'pib-fleet-met': true, 'pib-ponds': Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, 0])) });
     await page.goto(`${site.url}${name}.html?day=7`); await page.waitForTimeout(1500);
-    if (name === 'fleet') { await page.locator('#ponds li button').nth(11).click(); await page.locator('#card .main').click(); }
+    if (name === 'fleet') await page.evaluate(() => { document.querySelectorAll('#ponds li button')[11].click(); document.querySelector('#card .main').click(); });
     const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(rate) });
     // Only our own work is timed. What the graphics chip does can't be measured here.
     const ms = await page.evaluate(() => {

@@ -9,7 +9,7 @@ import { LESSONS, drawLesson } from './fleet-help.js';
 const $ = id => document.getElementById(id), STEP = 1 / 60, W = 20 * CELL, H = 12 * CELL;
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 let world, battle, level = 0, mode = 'pick', wait = 0, spare = 0, view = { x: 0, y: 0, s: 1 }, bits = [], wakes = [], shake = 0, shown = '', back = false;
-const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, from: null }; let drop = false, click = false, clock = 0, grass;
+const held = new Set(), mouse = { x: 0, y: 0, on: false, down: false, from: null, at: 0 }; let drop = false, click = false, clock = 0, grass;
 const live = () => mode === 'play' || mode === 'ready';
 const letGo = () => { drop = click = mouse.down = false; held.clear(); };
 /* The number pad's Enter counts as Enter. */
@@ -291,7 +291,8 @@ const scene = {
     // Each battle starts by aiming for you. The mouse takes over once it's truly moved, not just nudged, and then keeps the aim however still it is.
     on(window, 'pointermove', e => {
       mouse.x = e.clientX; mouse.y = e.clientY; if (mouse.on || !live()) return;
-      mouse.from ??= { x: mouse.x, y: mouse.y }; mouse.on = Math.hypot(mouse.x - mouse.from.x, mouse.y - mouse.from.y) > 12;
+      // A few small knocks a while apart don't add up to a move.
+      const now = performance.now(); if (!mouse.from || now - mouse.at > 300) mouse.from = { x: mouse.x, y: mouse.y }; mouse.at = now; mouse.on = Math.hypot(mouse.x - mouse.from.x, mouse.y - mouse.from.y) > 12;
     });
     on(window, 'pointerdown', e => {
       if (!live() || e.target.closest?.('a,button,#card,#ponds,#pick')) return;

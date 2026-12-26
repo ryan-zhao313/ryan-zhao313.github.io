@@ -142,7 +142,7 @@ function next(w) {
 }
 /* ---------- the sky you keep ---------- */
 
-const tallyUp = () => `${kept().length} of ${SHAPES.length} pictures are back.`;
+const tallyUp = () => `${kept().length} of ${SHAPES.length} pictures ${kept().length === 1 ? 'is' : 'are'} back.`;
 /** Opens the sky, and sends a picture up into it if there is one. */
 function lookUp(w, up = null) {
   held = null;
@@ -150,7 +150,7 @@ function lookUp(w, up = null) {
   above = { k: above.k, open: true, up, cheer: 0, met: up && newcomer(w) };
   toSky.setAttribute('aria-pressed', true);
   sound.fx('twinkle');
-  w.hint(up ? `${up.shape.name} goes up...` : kept().length ? `${tallyUp()} ${Tap} one to see it again.` : 'Nothing up here yet. Every picture you finish will stay.');
+  w.hint(up ? `${up.shape.name} goes up...` : kept().length ? `${tallyUp()} ${Tap} one for its name, or the hill to go down.` : 'Nothing up here yet. Every picture you finish will stay.');
 }
 /** Back down to the water, to whatever was going on there, or to the next few stars. */
 function lookDown(w) {
@@ -195,7 +195,8 @@ function skyButton(w) {
     if (e.detail) toSky.blur();
     if (above.open) {
       if (!above.up || above.up.k === 1) lookDown(w);
-    } else if (carded) next(w);
+    } else if (done === gaps.length && !carded) return; // it's about to go up by itself
+    else if (carded) next(w);
     else lookUp(w);
   });
   document.getElementById('controls').prepend(ticks(toSky));
