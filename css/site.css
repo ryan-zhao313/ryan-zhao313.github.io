@@ -78,7 +78,7 @@ a, button { cursor: inherit; }
 
 #hint { font-weight: 600; font-size: 1.125rem; background: var(--paper); border-radius: 22px; padding: 10px 18px; max-width: 34em; text-wrap: pretty; }
 #hint:empty { visibility: hidden; }
-#weather { font-weight: 600; background: var(--paper); border-radius: 99px; padding: 9px 16px; white-space: nowrap; }
+#weather, #note { font-weight: 600; background: var(--paper); border-radius: 99px; padding: 9px 16px; white-space: nowrap; }
 
 #caught { position: absolute; left: max(18px, env(safe-area-inset-left)); top: calc(max(16px, env(safe-area-inset-top)) + 62px); display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 15px 0 12px; border-radius: 99px; background: var(--paper); font-size: 1.125rem; pointer-events: none; }
 #caught b { font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -157,7 +157,8 @@ body:not(.fleet) #card:has(.also) button { width: min(100%, 17rem); padding: 0 1
 .fleet #card kbd { font: 700 .8rem/1 Rethink, sans-serif; color: #0d3742; background: #fff; border-radius: 6px; padding: 4px 7px; margin-left: 10px; vertical-align: middle; }
 body.fleet .low { justify-content: center; }
 /* The paper boat is only a way in where there are keys to steer with, and room to play. */
-@media (pointer: coarse), (max-width: 760px) { #paper { display: none; } }
+.home #weather { display: none; }
+@media (pointer: coarse), (max-width: 760px) { #paper, #note { display: none; } .home #weather { display: block; } }
 @media (max-width: 760px) { #tally { gap: 9px; padding: 0 11px; min-height: 44px; font-size: .85rem; } }
 
 /* --- the book --- */

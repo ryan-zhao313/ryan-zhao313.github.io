@@ -282,6 +282,8 @@ const scene = {
     for (const type of ['pointerup', 'pointercancel']) on(window, type, () => { mouse.down = false; });
     // Starts at the next pond to beat.
     level = Math.max(0, MAPS.findIndex((m, i) => wins()[i] === undefined && isOpen(i))); ponds();
+    // The first visit opens How to play, once the page has faded in.
+    if (!store.get('localStorage', 'pib-fleet-met', false)) setTimeout(() => { if (gone.aborted || mode !== 'pick' || $('sheet').open) return; store.set('localStorage', 'pib-fleet-met', true); howTo(); }, 900);
   },
   resized: pause,
   update(w, dt) {
