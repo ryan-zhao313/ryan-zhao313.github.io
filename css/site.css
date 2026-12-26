@@ -148,6 +148,8 @@ body:not(.keys) #card .main { box-shadow: 0 5px 0 var(--press-edge); } body:not(
 #ponds li button:enabled:hover { background: var(--hover); } #ponds li button:enabled:active { translate: 0 3px; box-shadow: 0 1px 0 var(--edge); }
 #ponds li button:disabled { cursor: default; background: #d3e3e4; } #ponds li button:disabled canvas { filter: grayscale(1); opacity: .4; }
 #ponds canvas { width: 100%; height: auto; display: block; border-radius: 9px; margin-bottom: 9px; }
+.got { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; align-items: center; gap: 7px; pointer-events: none; } .got svg { width: 26px; flex: none; fill: #35a060; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.got .stars { color: #ffc93c; font-size: 1.35rem; line-height: 1; letter-spacing: .04em; -webkit-text-stroke: 5px #0d3742; paint-order: stroke fill; }
 .fleet #card { padding-top: 26px; z-index: 2; } .fleet #card p { margin-top: 8px; font-weight: 600; }
 /* Everybody here plays with the keys, so the ring waits until somebody tabs through the card. */
 .fleet #card:not(.tabbed) .main:focus-visible { outline: none; box-shadow: 0 5px 0 var(--press-edge); }
