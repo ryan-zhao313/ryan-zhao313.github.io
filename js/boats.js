@@ -144,12 +144,12 @@ const BOATS = [
     },
   },
 ];
-/** A random boat for this visit, but never the one from last time. */
+/** A random boat for this visit, but never the one from last time. Paper Fleet keeps the boat picked there under `pib-boat`. */
 export function nextBoat() {
-  const was = store.get('localStorage', 'pib-boat', -1),
+  const was = store.get('localStorage', 'pib-lake-boat', -1),
     others = BOATS.map((_, i) => i).filter(i => i !== was),
     kind = others[Math.floor(Math.random() * others.length)];
-  store.set('localStorage', 'pib-boat', kind);
+  store.set('localStorage', 'pib-lake-boat', kind);
   return kind;
 }
 const FRONT = [-1.3, -0.72, 1.05, 0.45];
