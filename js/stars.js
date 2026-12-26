@@ -1,7 +1,8 @@
-import { stage, clamp, lerp, TAU, sound, book, rng, smooth } from './core.js';
-import { buzz } from './haptics.js';
+import { stage, clamp, lerp, TAU, sound, book, rng, smooth, calm, signal, Tap } from './core.js';
+import { buzz, ticks } from './haptics.js';
 import { SHAPES, starDot } from './creatures.js';
 import { showCard, hideCard } from './card.js';
+import { layoutSky, drawSky, pictureAt, newcomer, kept } from './sky.js';
 
 let shape,
   gaps = [],
@@ -19,7 +20,10 @@ let shape,
   aimed = null,
   top = 0,
   low = 0,
-  box = {};
+  box = {},
+  /* The sky you keep: how far it has opened, whether it is meant to be open, and the picture on its way up. */
+  above = { k: 0, open: false, up: null, cheer: 0, met: null },
+  toSky = null;
 
 function layout(w) {
   box = { x: w.W / 2, y: w.floor * (w.tall ? 0.38 : 0.37), w: Math.min(w.W * 0.66, 640), h: Math.min(w.floor * 0.42, 390) };
@@ -130,8 +134,78 @@ function throwing(w) {
 function next(w) {
   if (!carded) return;
   hideCard();
-  deal(w);
+  if (fresh) {
+    fresh = false;
+    lookUp(w, { shape, from: { ...box }, k: 0 });
+  } else deal(w);
   document.getElementById('play').focus({ preventScroll: true });
+}
+/* ---------- the sky you keep ---------- */
+
+const tallyUp = () => `${kept().length} of ${SHAPES.length} pictures are back.`;
+/** Opens the sky, and sends a picture up into it if there is one. */
+function lookUp(w, up = null) {
+  held = null;
+  layoutSky(w);
+  above = { k: above.k, open: true, up, cheer: 0, met: up && newcomer(w) };
+  toSky.setAttribute('aria-pressed', true);
+  sound.fx('twinkle');
+  w.hint(up ? `${up.shape.name} goes up...` : kept().length ? `${tallyUp()} ${Tap} one to see it again.` : 'Nothing up here yet. Every picture you finish will stay.');
+}
+/** Back down to the water, to whatever was going on there, or to the next few stars. */
+function lookDown(w) {
+  if (!above.open) return;
+  const more = carded;
+  above.open = false;
+  above.up = null;
+  toSky.setAttribute('aria-pressed', false);
+  if (more) deal(w);
+  else w.hint(done === gaps.length ? '' : 'Pull a star back, then let go to fling it into a gap.');
+}
+function skyward(w, dt) {
+  const a = above;
+  a.k = clamp(a.k + (a.open ? dt / 0.9 : -dt / 0.7));
+  a.cheer = Math.max(0, a.cheer - dt);
+  if (!a.up || a.k < 0.6 || a.up.k === 1) return;
+  a.up.k = Math.min(1, a.up.k + dt / (calm ? 0.01 : 1.7));
+  if (a.up.k < 1) return;
+  a.cheer = 2.4;
+  sound.fx('finale');
+  if (a.met) setTimeout(() => sound.fx('voice', a.met.build ?? a.met.id), 700);
+  w.hint(kept().length === SHAPES.length ? 'Every picture is back. What a sky.' : `${a.met ? `${a.met.name} came up to look. ` : ''}${tallyUp()} ${Tap} for more stars.`);
+}
+/** A press while the sky is open: a picture says its name again, and anywhere else goes back down. */
+function pressSky(w) {
+  if (above.k < 1 || (above.up && above.up.k < 1)) return;
+  const got = pictureAt(w.pointer.x, w.pointer.y);
+  if (!got) return lookDown(w);
+  sound.fx('note', got.met ? 4 : 0);
+  w.hint(got.met ? `${got.shape.name}. ${got.shape.note}` : 'Room for one more. It may be in the water now.');
+}
+function skyButton(w) {
+  toSky = document.createElement('button');
+  toSky.type = 'button';
+  toSky.className = 'round';
+  toSky.title = 'Your sky';
+  toSky.setAttribute('aria-label', 'Your sky');
+  toSky.setAttribute('aria-pressed', false);
+  toSky.innerHTML =
+    '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="none" d="M4.500 17.500 9 8.500l6 4.500 4.500-8"/><circle cx="4.500" cy="17.500" r="2"/><circle cx="9" cy="8.500" r="2"/><circle cx="15" cy="13" r="2"/><circle cx="19.500" cy="5" r="2"/></svg>';
+  toSky.addEventListener('click', e => {
+    if (e.detail) toSky.blur();
+    if (above.open) {
+      if (!above.up || above.up.k === 1) lookDown(w);
+    } else if (carded) next(w);
+    else lookUp(w);
+  });
+  document.getElementById('controls').prepend(ticks(toSky));
+  addEventListener(
+    'keydown',
+    e => {
+      if (e.key === 'Escape' && (!above.up || above.up.k === 1)) lookDown(w);
+    },
+    { signal: signal() },
+  );
 }
 const scene = {
   trees: 26,
@@ -154,6 +228,7 @@ const scene = {
     order.sort((a, b) => !!have[a.id] - !!have[b.id]);
     sky = Array.from({ length: 120 }, () => ({ x: r(), y: r(), s: r() ** 3 * 1.9 + 0.5, p: r() * TAU }));
     drifting = Array.from({ length: 13 }, () => ({ x: r(), y: r(), p: r() * TAU }));
+    skyButton(w);
     deal(w);
   },
   resized(w, kx, ky) {
@@ -168,8 +243,10 @@ const scene = {
         s.y *= ky;
       }
     held = null;
+    if (above.k > 0) layoutSky(w);
   },
   press(w) {
+    if (above.open) return pressSky(w);
     if (carded) {
       if (flash > 4) next(w);
       return;
@@ -211,6 +288,8 @@ const scene = {
     held = null;
   },
   update(w, dt) {
+    skyward(w, dt);
+    if (above.open) return;
     if (held) {
       const pull = Math.floor(Math.min(190, Math.hypot(held.ox - w.pointer.x, held.oy - w.pointer.y)) / 27);
       if (pull !== held.pull) {
@@ -267,13 +346,14 @@ const scene = {
       if (flash > 2.6 && !carded) {
         carded = true;
         w.hint('');
-        showCard(shape, { fresh, low: true, action: 'More stars', done: () => next(w) });
+        showCard(shape, { fresh, low: true, action: fresh ? 'Put it in the sky' : 'More stars', done: () => next(w) });
       }
     }
   },
   draw() {},
   glow(w, dt) {
     const c = w.ctx;
+    if (above.k === 1) return drawSky(c, w, above);
     for (const s of sky) {
       const x = s.x * w.W,
         y = s.y * w.H;
@@ -391,6 +471,7 @@ const scene = {
       c.fill();
     }
     c.globalAlpha = 1;
+    if (above.k > 0) drawSky(c, w, above);
   },
 };
 /** A star is back where it goes. */
@@ -416,5 +497,7 @@ window.game.debug = () => ({
   shape: shape.id,
   gaps: gaps.map(g => ({ x: g.x, y: g.y, full: g.full })),
   aimed: gaps.indexOf(aimed),
+  carded,
+  sky: { open: above.open, k: above.k, up: above.up?.k },
   stars: stars.map(s => ({ x: s.x, y: s.y, set: !!s.set, v: Math.hypot(s.vx, s.vy) })),
 });

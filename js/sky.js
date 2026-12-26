@@ -113,7 +113,10 @@ export function layoutSky(w) {
     };
   });
   dust = Array.from({ length: 150 }, () => ({ x: r() * w.W, y: r() * hill, s: r() ** 3 * 1.5 + 0.4 }));
-  crowd = watchers(w).slice(0, Math.max(1, Math.floor((w.W * 0.92) / (L * 1.02))));
+  // Where there isn't room for all, the dog and the latest to come are there.
+  const [dog, ...rest] = watchers(w),
+    room = Math.floor((w.W * 0.92) / (L * 1.02)) - 1;
+  crowd = dog ? [dog, ...rest.slice(-room)] : [];
   crowd.forEach((o, i) => Object.assign(o, { L, x: w.W / 2 + (i - (crowd.length - 1) / 2) * L * 1.02, t: i * 1.7, face: i < crowd.length / 2 ? 1 : -1 }));
   for (const o of crowd) o.stand = measure(o);
   still = null;
@@ -168,8 +171,8 @@ function paintStill(w, flying) {
 /** How high the hill is here. */
 const groundAt = (w, x) => hill + w.H * (1 - Math.sqrt(1 - ((x - w.W * 0.55) / (w.W * WIDE)) ** 2));
 
-/** `k` is how far the sky has opened. `up` is the picture on its way: { shape, from, k }. `cheer` counts down while everyone is pleased. */
-export function drawSky(c, w, { k, up, cheer = 0 }) {
+/** `k` is how far the sky has opened. `up` is the picture on its way: { shape, from, k }. `met` is whoever comes up to see it, once it's there. `cheer` counts down while everyone is pleased. */
+export function drawSky(c, w, { k, up, cheer = 0, met = null }) {
   const flying = up && up.k < 1 ? up.shape : null;
   if (!still || still.flying !== flying) paintStill(w, flying);
   c.save();
@@ -185,6 +188,7 @@ export function drawSky(c, w, { k, up, cheer = 0 }) {
       if (shine > 0.05) starDot(c, s.x + (p[0] - 0.5) * s.w, s.y + (p[1] - 0.5) * s.h, clamp(s.w * 0.036, 2.2, 5) * (1 + shine * 0.7), i, '#fffbe6');
     }
   for (const [i, o] of crowd.entries()) {
+    if (flying && met && o.sp === met) continue;
     const hop = !calm && cheer > 0 ? Math.max(0, Math.sin(w.t * 7 + i * 1.9)) * 6 * clamp(cheer) : 0,
       flat = 1 - hop * 0.05;
     c.save();
@@ -214,5 +218,3 @@ export function pictureAt(x, y) {
   const s = slots.find(o => Math.abs(o.x - x) < o.w * 0.62 && Math.abs(o.y - y) < o.h * 0.75);
   return s && { shape: s.shape, met: !!book.all()[s.shape.id] };
 }
-/** The book has changed, so the sky has too. */
-export const renewSky = w => layoutSky(w);
