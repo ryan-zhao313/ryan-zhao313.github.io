@@ -41,7 +41,7 @@ function goldStars(c, t) {
   }
 }
 /** Shows the thing you just met. */
-export function showCard(item, { fresh, size, action, done }) {
+export function showCard(item, { fresh, size, action, done, low }) {
   const facts = [TIERS[item.tier]?.[0], size, fresh ? 'new in your book' : "you've met before"]
     .filter(Boolean)
     .join(', ')
@@ -53,6 +53,7 @@ export function showCard(item, { fresh, size, action, done }) {
     action,
     done,
     golden: !!item.golden,
+    low,
     paint(c, t) {
       if (item.golden) goldShine(c, t);
       c.rotate(-0.06 + Math.sin(t) * 0.02);
@@ -76,13 +77,14 @@ export function showNew(who, { why, paint, play, done }) {
     paint,
   });
 }
-/** A picture, a few words and one button, or two with `also`. Not a dialog: the game keeps moving behind it. */
-export function openCard({ title, facts, note, action, done, also, paint, soft = false, golden = false }) {
+/** A picture, a few words and one button, or two with `also`. Not a dialog: the game keeps moving behind it. A `low` one has no picture and stays at the bottom, for when the picture is what's behind it. */
+export function openCard({ title, facts, note, action, done, also, paint, soft = false, golden = false, low = false }) {
   const box = el(),
     t0 = performance.now();
   box.replaceChildren();
   box.classList.toggle('soft', soft);
   box.classList.toggle('golden', golden);
+  box.classList.toggle('low-card', low);
   const pic = document.createElement('canvas');
   pic.width = 640;
   pic.height = 300;
@@ -109,7 +111,7 @@ export function openCard({ title, facts, note, action, done, also, paint, soft =
   };
   const b = button(action, done);
   b.className = 'main';
-  box.append(pic, h, ...(facts ? [line] : []), p, ticks(b));
+  box.append(...(low ? [] : [pic]), h, ...(facts ? [line] : []), p, ticks(b));
   if (also) {
     const more = document.createElement('div');
     more.className = 'also';
@@ -118,6 +120,8 @@ export function openCard({ title, facts, note, action, done, also, paint, soft =
   }
   box.hidden = false;
   b.focus({ preventScroll: true });
+  cancelAnimationFrame(raf);
+  if (low) return;
   const c = pic.getContext('2d');
   const loop = now => {
     if (box.hidden || !box.isConnected) return;
@@ -128,7 +132,6 @@ export function openCard({ title, facts, note, action, done, also, paint, soft =
     paint(c, calm ? 2 : t);
     if (!calm) raf = requestAnimationFrame(loop);
   };
-  cancelAnimationFrame(raf);
   raf = requestAnimationFrame(loop);
 }
 export function hideCard() {

@@ -154,7 +154,19 @@ function burst(x, y, n, kind, power = 1) {
 const VISITORS = FISH.filter(f => f.visits),
   until = {};
 const waitFor = sp => void (until[sp.id] = lerp(...sp.visits, Math.random()));
+/** Their waits carry on from the last visit in this tab, or a new day or a look at the hill would start them again. */
+function resumeWaits() {
+  const left = store.get('sessionStorage', 'pib-waits', {});
+  for (const sp of VISITORS)
+    if (left[sp.id] >= 0) until[sp.id] = clamp(left[sp.id], 5, sp.visits[1]);
+    else waitFor(sp);
+}
+let kept = 0;
 function visit(w, dt) {
+  if ((kept -= dt) < 0) {
+    kept = 2;
+    store.set('sessionStorage', 'pib-waits', until);
+  }
   for (const sp of VISITORS) {
     const f = fish.find(o => o.sp === sp);
     if (f) {
@@ -912,7 +924,7 @@ const scene = {
   start(w) {
     startCount();
     fish = [];
-    VISITORS.forEach(waitFor);
+    resumeWaits();
     for (let i = 0; i < crowd(w); i++) {
       const f = newFish(w);
       f.fade = 1;
@@ -954,6 +966,8 @@ const scene = {
     fish.forEach(stop);
     while (fish.length < crowd(w)) fish.push(newFish(w));
     if (mode !== 'show' && mode !== 'land') {
+      if (mode === 'aim') w.hint('Hold to cast again.');
+      else if (mode !== 'idle') w.hint('The line slipped. Hold to cast again.');
       drop();
       mode = 'idle';
     }

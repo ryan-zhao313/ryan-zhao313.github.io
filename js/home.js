@@ -16,7 +16,8 @@ let letters = [],
   shark = null,
   quiet = 9,
   paper = null,
-  held = false;
+  held = false,
+  still = null;
 
 const scene = {
   sorts: true,
@@ -59,11 +60,13 @@ const scene = {
   },
   layout(w) {
     const c = w.ctx,
-      size = w.tall ? Math.min(w.W * 0.255, 200) : Math.min(w.W * 0.135, w.H * 0.25),
+      size = w.tall ? Math.min(w.W * 0.255, 200, w.H * 0.15) : Math.min(w.W * 0.135, w.H * 0.25),
+      /* A short phone's title starts lower, clear of the top bar. */
+      first = Math.max(0.155, (64 / w.scale + size * 0.42) / w.H),
       lines = w.tall
         ? [
-            ['Put it', 0.155],
-            ['back', 0.29],
+            ['Put it', first],
+            ['back', first + 0.135],
           ]
         : [['Put it back', 0.27]];
     let i = 0;
@@ -271,25 +274,7 @@ const scene = {
       else drawDog(c, w.cast.dog, o.t * 0.4, o.L, o.walk * 0.7, o.face, o.step);
       c.restore();
     }
-    for (const l of letters) {
-      if (l.age < 0) continue;
-      const { up, sx, sy } = bounce(l);
-      c.save();
-      c.translate(l.hx, l.hy + l.size * 0.4);
-      c.save();
-      c.translate(l.size * 0.05, l.size * 0.1);
-      c.rotate(l.tilt);
-      c.scale(sx, sy);
-      c.translate(0, -l.size * 0.4);
-      face(c, l, pal.shade);
-      c.restore();
-      c.translate(0, -up * l.size);
-      c.rotate(l.tilt);
-      c.scale(sx, sy);
-      c.translate(0, -l.size * 0.4);
-      face(c, l);
-      c.restore();
-    }
+    drawTitle(w);
   },
   glow(w) {
     const c = w.ctx,
@@ -623,7 +608,49 @@ function face(c, l, flat) {
   c.fillStyle = l.col;
   c.fillText(l.ch, 0, 0);
 }
+function drawLetters(c, shade) {
+  for (const l of letters) {
+    if (l.age < 0) continue;
+    const { up, sx, sy } = bounce(l);
+    c.save();
+    c.translate(l.hx, l.hy + l.size * 0.4);
+    c.save();
+    c.translate(l.size * 0.05, l.size * 0.1);
+    c.rotate(l.tilt);
+    c.scale(sx, sy);
+    c.translate(0, -l.size * 0.4);
+    face(c, l, shade);
+    c.restore();
+    c.translate(0, -up * l.size);
+    c.rotate(l.tilt);
+    c.scale(sx, sy);
+    c.translate(0, -l.size * 0.4);
+    face(c, l);
+    c.restore();
+  }
+}
+/** Once every letter has settled, the title is one picture, drawn at the screen's own sharpness and copied from then on. */
+function drawTitle(w) {
+  if (letters.some(l => l.age < 1)) return drawLetters(w.ctx, w.pal.shade);
+  if (still?.letters !== letters || still.px !== w.px) {
+    const k = still?.k ?? document.createElement('canvas'),
+      c = k.getContext('2d'),
+      edge = (far, way) => Math.round(Math[far](...letters.map(l => l[way] + l.size * (far === 'min' ? -0.8 : 0.8))) * w.px),
+      x = edge('min', 'hx'),
+      y = edge('min', 'hy');
+    k.width = edge('max', 'hx') - x;
+    k.height = edge('max', 'hy') - y;
+    c.setTransform(w.px, 0, 0, w.px, -x, -y);
+    drawLetters(c, w.pal.shade);
+    still = { letters, px: w.px, k, x, y };
+  }
+  w.ctx.save();
+  w.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  w.ctx.drawImage(still.k, still.x, still.y);
+  w.ctx.restore();
+}
 const gone = signal();
+gone.addEventListener('abort', () => still && (still.k.width = 0));
 document.fonts
   .load('80px Bagel', 'Put it back')
   .catch(() => {})
