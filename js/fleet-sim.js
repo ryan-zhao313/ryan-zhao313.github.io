@@ -105,6 +105,29 @@ export class Battle {
     for (let t = 0; t < 4; t += .025) { const out = this.skim(p, .025); if (out?.end || out?.crate !== undefined) return false; if (p.skips < SKIPS && dist(o, p) < o.r + 80) return true; }
     return false;
   }
+  /** What becomes of a pebble you throw this way if nobody moves: 3 it hits and, had it missed, would never come back to you; 2 it hits, but had better not miss; 1 it only goes by; 0 it comes back and sinks you, or can't be thrown at all. */
+  fate(a) {
+    const me = this.me, p = launch(me, a, SHOT); if (this.stops(p.x, p.y)) return 0; let hit = false;
+    for (let t = .05; t < 10; t += .05) {
+      const out = this.skim(p, .05); if (out?.end || out?.crate !== undefined) break;
+      hit ||= this.foes.some(f => !f.leap && dist(f, p) < f.r - 2); if (t > .2 && dist(me, p) < me.r + 14) return hit ? 2 : 0;
+    }
+    return hit ? 3 : 1;
+  }
+  /** Where your boat throws when nobody aims for it: at the nearest one in plain view, or else off a bounce, or else past an island in a way that never comes back. It keeps to its answer while that still holds, so it can be asked at every step. */
+  selfAim() {
+    const me = this.me, was = this.guess ??= { bank: null, off: 0, next: 0, side: 1 }, to = f => Math.atan2(f.y - me.y, f.x - me.x), near = [...this.foes].sort((a, b) => dist(a, me) - dist(b, me)); if (!near.length) return me.aim;
+    const seen = near.filter(f => !f.leap && this.clear(me, f)); let risky;
+    // A touch off the middle still hits, and a miss then comes back beside you.
+    for (const f of seen) for (const k of [0, .5, 1, -.5, -1]) {
+      const a = to(f) + was.side * k * Math.asin(Math.min(1, (f.r - 4) / dist(f, me))), n = this.fate(a); if (n === 3) { if (k < 0) was.side = -was.side; was.bank = null; return a; } if (n === 2) risky ??= a;
+    }
+    if (risky !== undefined) return risky;
+    if (was.bank !== null && this.fate(was.bank) === 3) return was.bank; was.bank = null;
+    if (this.t >= was.next) { was.next = this.t + .25; for (let i = 0; i < 40 && was.bank === null; i++) { const a = to(near[0]) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TAU / 40; if (this.fate(a) === 3) was.bank = a; } if (was.bank !== null) return was.bank; }
+    const a = to(near[0]); if (this.fate(a + was.off)) return a + was.off;
+    for (let i = 0; i < 40; i++) { const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TAU / 40; if (this.fate(a + off)) { was.off = off; return a + off; } } return a;
+  }
   /** Every place a pebble thrown this way would pass, a fortieth of a second apart. */
   lane(o, a, shot) {
     const p = launch(o, a, shot), all = [];
@@ -156,15 +179,15 @@ export class Battle {
   /** Does this boat's shield catch the shot? Not one from the side or behind. */
   shielded(o, p) { return !!o.k?.shield && o.open <= 0 && Math.abs(angleTo(o.aim, Math.atan2(-p.vy, -p.vx))) < o.k.shield; }
   layUrchin(o) { this.urchins.push({ x: o.x, y: o.y, by: o, mine: !!o.me, t: 0 }); this.tell('drop', o.x, o.y, { mine: !!o.me }); }
-  /** `own` is what sank you, if it was yours: a shot or an urchin. */
-  hurt(o, own) {
+  /** `own` is what sank you, if it was yours: a shot or an urchin. `by` is whose it was. */
+  hurt(o, own, by) {
     if (o.safe > 0 || o.hp <= 0) return; o.hp--; o.safe = o.me ? 1.6 : .25; this.tell(o.hp > 0 ? 'hit' : 'sink', o.x, o.y, { mine: !!o.me, kind: o.kind }); if (o.k && roused(o) && o.hp > 0 && (o.hp + 1) * 2 > o.k.hp) this.tell('rouse', o.x, o.y, { kind: o.kind });
-    if (o.me && o.hp <= 0) { this.over ??= 'lost'; this.own = own; }
+    if (o.me && o.hp <= 0) { this.over ??= 'lost'; this.own = own; this.by = by; }
   }
   /** `mine` is whether you set it off. An enemy's blast spares its friends unless you did. */
   burst(u, mine = u.mine) {
     if (u.gone) return; u.gone = true; this.tell('blast', u.x, u.y);
-    for (const o of [this.me, ...this.foes]) if (!o.leap && (o.me || mine) && dist(o, u) < BLAST + o.r * .3) this.hurt(o, mine && o.me && (u.mine ? 'urchin' : 'shot'));
+    for (const o of [this.me, ...this.foes]) if (!o.leap && (o.me || mine) && dist(o, u) < BLAST + o.r * .3) this.hurt(o, mine && o.me && (u.mine ? 'urchin' : 'shot'), u.by.kind);
     for (const i of [...this.crates.keys()]) if (dist(this.mid(i), u) < BLAST + 14) this.smash(i);
     this.cells.forEach((ch, i) => { const m = this.mid(i); if (ch === 'l' && dist(m, u) < BLAST) { this.cells[i] = '.'; this.tell('leaf', m.x, m.y); } });
     for (const q of this.urchins) if (!q.gone && dist(q, u) < BLAST) q.t = Math.max(q.t, FUSE - .15);
@@ -219,7 +242,7 @@ export class Battle {
     if (o) {
       p.gone = true; if (this.shielded(o, p)) { this.tell('clang', p.x, p.y); if (++o.dents === 2) { o.dents = 0; o.open = 2.2; this.tell('daze', o.x, o.y); } return; }
       if (o.safe > 0) this.tell('plop', p.x, p.y); else if (p.mine && p.hops && !o.me) { this.banks++; this.tell('bank', o.x, o.y); }
-      this.hurt(o, p.by === o && 'shot'); return;
+      this.hurt(o, p.by === o && 'shot', p.by.kind); return;
     }
     const u = this.urchins.find(u => !u.gone && u.t > .15 && dist(u, p) < 16); if (u) { p.gone = true; this.burst(u, u.mine || p.mine); }
   }
