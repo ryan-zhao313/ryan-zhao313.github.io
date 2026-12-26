@@ -1,7 +1,9 @@
 /* Opens every page at every size, plays the main action of each game, and reloads to see that saves are kept.
      node tests/pages.mjs              everything
      node tests/pages.mjs lake stars   only these */
-import { SIZES, check, chromium, done, isPhone, serve, visit } from './lib.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, SIZES, check, chromium, done, serve, visit } from './lib.mjs';
 
 const only = process.argv.slice(2), wanted = name => !only.length || only.includes(name);
 const { url, close } = await serve(), browser = await chromium.launch();
@@ -83,6 +85,13 @@ async function look(size, name) {
   }
   check(`${name} ${at}: no errors`, !page.wrong.length, page.wrong); await page.context().close();
 }
+/* The files themselves: nothing left over from a merge, one script and one style each, and every version the same. */
+const tags = new Set();
+for (const file of readdirSync(ROOT).filter(f => f.endsWith('.html'))) {
+  const text = readFileSync(join(ROOT, file), 'utf8'), n = re => (text.match(re) ?? []).length; for (const [, v] of text.matchAll(/\?v=(\w+)/g)) tags.add(v);
+  check(`${file}: is whole`, !/^(<{7}|={7}|>{7})/m.test(text) && n(/rel="stylesheet"/g) === 1 && n(/type="module"/g) <= 1 && n(/type="importmap"/g) <= 1);
+}
+check('every page asks for the same version', tags.size === 1, [...tags]);
 /* Three at a time: more would only wait for each other. */
 const jobs = SIZES.flatMap(size => ['index', 'lake', 'hill', 'stars', 'book'].filter(wanted).map(name => [size, name]));
 await Promise.all(Array.from({ length: 3 }, async () => { for (let job; (job = jobs.shift());) await look(...job).catch(e => check(`${job[1]} ${job[0].join('x')}: gets to the end`, false, e.message)); }));
